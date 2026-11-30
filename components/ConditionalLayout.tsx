@@ -15,6 +15,11 @@ const CouponModal = dynamic(() => import('./CouponModal'), {
   loading: () => null,
 });
 
+const PromoPopup = dynamic(() => import('./PromoPopup'), {
+  ssr: false,
+  loading: () => null,
+});
+
 export default function ConditionalLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isMounted = useSyncExternalStore(
@@ -40,6 +45,7 @@ export default function ConditionalLayout({ children }: { children: ReactNode })
       {children}
       <ChatWidgetWrapper />
       <CouponModal />
+      <PromoPopup />
     </>
   );
 }

@@ -380,6 +380,15 @@ export interface Translations {
   'membership.topBar': string;
   'membership.discount': string;
   'membership.firstPurchase': string;
+
+  // Promotion pop-up (components/PromoPopup.tsx)
+  'promo.title': string;
+  'promo.withCode': string;
+  'promo.copy': string;
+  'promo.copied': string;
+  'promo.terms': string;
+  'promo.continue': string;
+  'promo.close': string;
   
   // Accessibility Links
   'skipToMain': string;
@@ -803,6 +812,15 @@ export const translations: Record<Language, Translations> = {
     'membership.topBar': 'הצטרפי וקבלי 10% הנחה בקנייה הראשונה',
     'membership.discount': '10%',
     'membership.firstPurchase': 'בקנייה הראשונה',
+
+    // Promotion pop-up
+    'promo.title': '20% הנחה',
+    'promo.withCode': 'עם קוד הקופון',
+    'promo.copy': 'העתקה',
+    'promo.copied': 'הועתק',
+    'promo.terms': 'בתוקף עד 3.12 · מזינים את הקוד בקופה',
+    'promo.continue': 'להמשך קנייה',
+    'promo.close': 'סגירת החלון',
     
     // Accessibility Links
     'skipToMain': 'דלג לתוכן הראשי',
@@ -1225,6 +1243,15 @@ export const translations: Record<Language, Translations> = {
     'membership.topBar': 'Join and get 10% off your first purchase',
     'membership.discount': '10%',
     'membership.firstPurchase': 'on your first purchase',
+
+    // Promotion pop-up
+    'promo.title': '20% off',
+    'promo.withCode': 'with the coupon code',
+    'promo.copy': 'Copy',
+    'promo.copied': 'Copied',
+    'promo.terms': 'Valid through 3 December · Enter the code at checkout',
+    'promo.continue': 'Continue shopping',
+    'promo.close': 'Close',
     
     // Accessibility Links
     'skipToMain': 'Skip to main content',
@@ -1647,6 +1674,15 @@ export const translations: Record<Language, Translations> = {
     'membership.topBar': 'Присоединяйтесь и получите 10% скидку на первую покупку',
     'membership.discount': '10%',
     'membership.firstPurchase': 'при первой покупке',
+
+    // Promotion pop-up
+    'promo.title': 'Скидка 20%',
+    'promo.withCode': 'по промокоду',
+    'promo.copy': 'Копировать',
+    'promo.copied': 'Скопировано',
+    'promo.terms': 'Действует до 3 декабря · Введите код при оформлении заказа',
+    'promo.continue': 'Продолжить покупки',
+    'promo.close': 'Закрыть',
     
     // Accessibility Links
     'skipToMain': 'Перейти к основному контенту',
