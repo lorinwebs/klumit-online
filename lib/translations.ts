@@ -42,7 +42,9 @@ export interface Translations {
   'home.heroTitleItalic': string;
   'home.heroDescription': string;
   'home.heroCta': string;
-  'home.heroCtaSecondary': string;
+  'home.heroCtaSupport': string;
+  'home.heroCtaStore': string;
+  'home.heroSupportMessage': string;
   'home.categoryEyebrow': string;
   'home.categoryTitle': string;
   'home.categoryTitleEm': string;
@@ -477,7 +479,9 @@ export const translations: Record<Language, Translations> = {
     'home.heroTitleItalic': '',
     'home.heroDescription': 'תיקים, חגורות וארנקים מאיטליה - במחירים מהיבואן לצרכן',
     'home.heroCta': 'לצפייה בקולקציה',
-    'home.heroCtaSecondary': 'הסיפור שלנו',
+    'home.heroCtaSupport': 'שירות לקוחות',
+    'home.heroCtaStore': 'ניווט לחנות',
+    'home.heroSupportMessage': 'היי, הגעתי מהאתר ואשמח לעזרה',
     'home.categoryEyebrow': 'קנו לפי קטגוריה',
     'home.categoryTitle': 'נבחרו במיוחד',
     'home.categoryTitleEm': 'בשבילך',
@@ -625,7 +629,7 @@ export const translations: Record<Language, Translations> = {
     // Shipping Page
     'shipping.title': 'משלוחים',
     'shipping.deliveryTimes': 'זמני משלוח',
-    'shipping.deliveryTimesText': 'משלוח עד הבית תוך 2-5 ימי עסקים מרגע אישור ההזמנה.',
+    'shipping.deliveryTimesText': 'משלוח עד הבית מהיום למחר: הזמנה שאושרה היום מגיעה ביום העסקים הבא.',
     'shipping.costs': 'עלויות משלוח',
     'shipping.freeShippingOver': 'משלוח חינם להזמנות מעל ₪500',
     'shipping.homeDelivery': 'משלוח עד הבית:',
@@ -684,7 +688,7 @@ export const translations: Record<Language, Translations> = {
     'terms.copyrightText': 'כל התוכן באתר, כולל טקסטים, תמונות, לוגואים ועיצוב, מוגן בזכויות יוצרים וקניין רוחני. אסור להעתיק, לשכפל או להשתמש בתוכן ללא רשות מפורשת בכתב.',
     'terms.delivery': 'מדיניות אספקת המוצר/שירות',
     'terms.deliveryText': 'המוצרים יישלחו ללקוח באמצעות חברת שליחויות מוכרת. זמן המשלוח המקסימלי מהרגע שבו בוצעה הרכישה ועד הגעת המוצר ליעד הוא עד 14 ימי עסקים.',
-    'terms.deliveryFree': 'משלוח חינם מוצע להזמנות מעל 500 ₪. משלוח עד הבית עולה 39 ₪ ומגיע תוך 2-5 ימי עסקים.',
+    'terms.deliveryFree': 'משלוח חינם מוצע להזמנות מעל 500 ₪. בהזמנה בסכום נמוך יותר משלוח עד הבית עולה 19 ₪. המשלוח מגיע מהיום למחר, ביום העסקים הבא לאחר אישור ההזמנה.',
     'terms.deliveryHome': 'משלוח עד הבית',
     'terms.deliveryTracking': 'לאחר ביצוע ההזמנה, תקבלו אימייל עם מספר מעקב למעקב אחר סטטוס המשלוח.',
     'terms.deliveryLink': 'לפרטים נוספים, עיינו בעמוד משלוחים.',
@@ -908,7 +912,9 @@ export const translations: Record<Language, Translations> = {
     'home.heroTitleItalic': '',
     'home.heroDescription': 'Bags, belts and wallets in Italian leather — timeless design you can feel.',
     'home.heroCta': 'Shop Now',
-    'home.heroCtaSecondary': 'Our story',
+    'home.heroCtaSupport': 'Customer service',
+    'home.heroCtaStore': 'Store directions',
+    'home.heroSupportMessage': 'Hi, I came from the Klumit website and would like some help',
     'home.categoryEyebrow': 'Shop by category',
     'home.categoryTitle': 'Crafted for',
     'home.categoryTitleEm': 'you',
@@ -1056,7 +1062,7 @@ export const translations: Record<Language, Translations> = {
     // Shipping Page
     'shipping.title': 'Shipping',
     'shipping.deliveryTimes': 'Delivery Times',
-    'shipping.deliveryTimesText': 'Home delivery within 2-5 business days from order confirmation.',
+    'shipping.deliveryTimesText': 'Next-day home delivery: orders confirmed today arrive on the next business day.',
     'shipping.costs': 'Shipping Costs',
     'shipping.freeShippingOver': 'Free shipping for orders over ₪500',
     'shipping.homeDelivery': 'Home Delivery:',
@@ -1115,7 +1121,7 @@ export const translations: Record<Language, Translations> = {
     'terms.copyrightText': 'All content on the website, including texts, images, logos, and design, is protected by copyright and intellectual property. It is prohibited to copy, reproduce, or use content without explicit written permission.',
     'terms.delivery': 'Product/Service Delivery Policy',
     'terms.deliveryText': 'Products will be shipped to the customer via a recognized courier company. Maximum delivery time from purchase to product arrival at destination is up to 14 business days.',
-    'terms.deliveryFree': 'Free shipping is offered for orders over ₪500. Home delivery costs ₪39 and arrives within 2-5 business days.',
+    'terms.deliveryFree': 'Free shipping is offered for orders over ₪500. Below that, home delivery costs ₪19. Delivery is next-day: it arrives on the business day after the order is confirmed.',
     'terms.deliveryHome': 'Home Delivery',
     'terms.deliveryTracking': 'After placing your order, you will receive an email with a tracking number to track shipment status.',
     'terms.deliveryLink': 'For more details, see the shipping page.',
@@ -1339,7 +1345,9 @@ export const translations: Record<Language, Translations> = {
     'home.heroTitleItalic': '',
     'home.heroDescription': 'Сумки, ремни и кошельки из итальянской кожи — вечный дизайн и ощутимое качество.',
     'home.heroCta': 'Shop Now',
-    'home.heroCtaSecondary': 'О нас',
+    'home.heroCtaSupport': 'Служба поддержки',
+    'home.heroCtaStore': 'Маршрут до магазина',
+    'home.heroSupportMessage': 'Здравствуйте, пишу с сайта Klumit, нужна помощь',
     'home.categoryEyebrow': 'Категории',
     'home.categoryTitle': 'Создано',
     'home.categoryTitleEm': 'для вас',
@@ -1487,7 +1495,7 @@ export const translations: Record<Language, Translations> = {
     // Shipping Page
     'shipping.title': 'Доставка',
     'shipping.deliveryTimes': 'Сроки доставки',
-    'shipping.deliveryTimesText': 'Доставка на дом в течение 2-5 рабочих дней с момента подтверждения заказа.',
+    'shipping.deliveryTimesText': 'Доставка на дом на следующий день: заказ, подтверждённый сегодня, прибудет в следующий рабочий день.',
     'shipping.costs': 'Стоимость доставки',
     'shipping.freeShippingOver': 'Бесплатная доставка для заказов свыше ₪500',
     'shipping.homeDelivery': 'Доставка на дом:',
@@ -1546,7 +1554,7 @@ export const translations: Record<Language, Translations> = {
     'terms.copyrightText': 'Весь контент на сайте, включая тексты, изображения, логотипы и дизайн, защищен авторским правом и интеллектуальной собственностью. Запрещается копировать, воспроизводить или использовать контент без явного письменного разрешения.',
     'terms.delivery': 'Политика доставки товара/услуги',
     'terms.deliveryText': 'Товары будут отправлены клиенту через признанную курьерскую компанию. Максимальное время доставки с момента покупки до прибытия товара в пункт назначения составляет до 14 рабочих дней.',
-    'terms.deliveryFree': 'Бесплатная доставка предлагается для заказов свыше ₪500. Доставка на дом стоит ₪39 и прибывает в течение 2-5 рабочих дней.',
+    'terms.deliveryFree': 'Бесплатная доставка предлагается для заказов свыше ₪500. При меньшей сумме доставка на дом стоит ₪19. Доставка на следующий день: заказ прибывает в рабочий день после подтверждения.',
     'terms.deliveryHome': 'Доставка на дом',
     'terms.deliveryTracking': 'После оформления заказа вы получите email с номером отслеживания для отслеживания статуса доставки.',
     'terms.deliveryLink': 'Для получения дополнительной информации см. страницу доставки.',

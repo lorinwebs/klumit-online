@@ -14,6 +14,12 @@ export function whatsappUrl(text?: string): string {
   return `${base}?text=${encodeURIComponent(text)}`;
 }
 
+/**
+ * Directions to the store from wherever the visitor is: the Google Maps app on phones
+ * that have it, the Maps site everywhere else.
+ */
+export const STORE_DIRECTIONS_URL = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(CONTACT.address)}`;
+
 export function mailtoUrl(subject?: string): string {
   if (!subject) return `mailto:${CONTACT.email}`;
   return `mailto:${CONTACT.email}?subject=${encodeURIComponent(subject)}`;

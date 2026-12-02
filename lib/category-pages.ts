@@ -28,7 +28,7 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
     name: 'תיקים',
     title: 'תיקים מאיטליה – תיקי עור, כתף, צד וגב',
     description:
-      'תיקים מאיטליה מבית Renato Angi (עור איטלקי אמיתי), Mario Valentino ועוד: תיקי כתף, תיקי צד, תיקי גב ותיקי ערב. משלוח תוך 2–5 ימי עסקים, חינם מעל ₪500.',
+      'תיקים מאיטליה מבית Renato Angi (עור איטלקי אמיתי), Mario Valentino ועוד: תיקי כתף, תיקי צד, תיקי גב ותיקי ערב. משלוח מהיום למחר, חינם מעל ₪500.',
     guideTitle: 'איך בוחרים תיק',
     sections: [
       {
@@ -63,7 +63,7 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
     name: 'חגורות',
     title: 'חגורות מעוצבות מאיטליה',
     description:
-      'חגורות בעיצוב איטלקי ממותגים כמו Mario Valentino, עם אבזמים מעוצבים. משלוח עד הבית תוך 2–5 ימי עסקים, חינם מעל ₪500.',
+      'חגורות בעיצוב איטלקי ממותגים כמו Mario Valentino, עם אבזמים מעוצבים. משלוח עד הבית מהיום למחר, חינם מעל ₪500.',
     guideTitle: 'איך בוחרים חגורה',
     sections: [
       {
@@ -97,7 +97,7 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
     name: 'ארנקים',
     title: 'ארנקים ומחזיקי כרטיסים מאיטליה לנשים ולגברים',
     description:
-      'ארנקים ומחזיקי כרטיסים מאיטליה ממותגים כמו Mario Valentino ו-Renato Angi, לנשים ולגברים. משלוח תוך 2–5 ימי עסקים, חינם מעל ₪500.',
+      'ארנקים ומחזיקי כרטיסים מאיטליה ממותגים כמו Mario Valentino ו-Renato Angi, לנשים ולגברים. משלוח מהיום למחר, חינם מעל ₪500.',
     guideTitle: 'איך בוחרים ארנק',
     sections: [
       {

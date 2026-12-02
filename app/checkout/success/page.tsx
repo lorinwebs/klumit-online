@@ -232,8 +232,8 @@ function SuccessPageInner() {
                       <p className="text-sm font-light">משלוח עד הבית</p>
                       <p className="text-xs font-light text-black/55 mt-0.5">
                         {status?.customer?.addressLine
-                          ? `${status.customer.addressLine}${status.customer.city ? `, ${status.customer.city}` : ''} · 2–5 ימי עסקים`
-                          : 'תוך 2–5 ימי עסקים, עם מספר מעקב במייל'}
+                          ? `${status.customer.addressLine}${status.customer.city ? `, ${status.customer.city}` : ''} · מהיום למחר`
+                          : 'מהיום למחר, עם מספר מעקב במייל'}
                       </p>
                     </div>
                   </div>

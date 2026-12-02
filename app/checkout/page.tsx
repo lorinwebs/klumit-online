@@ -1223,7 +1223,7 @@ export default function CheckoutPage() {
                       {
                         value: 'shipping',
                         title: 'משלוח עד הבית',
-                        detail: `${STORE_POLICY.deliveryBusinessDays.min}–${STORE_POLICY.deliveryBusinessDays.max} ימי עסקים · ₪${STORE_POLICY.standardShippingPrice}, חינם מעל ₪${STORE_POLICY.freeShippingThreshold}`,
+                        detail: `מהיום למחר · ₪${STORE_POLICY.standardShippingPrice}, חינם מעל ₪${STORE_POLICY.freeShippingThreshold}`,
                       },
                       {
                         value: 'pickup',
@@ -1565,7 +1565,7 @@ export default function CheckoutPage() {
               
               <div className="pt-4 border-t border-gray-200 mt-4">
                 <p className="text-xs font-light text-gray-600 leading-relaxed mb-3">
-                  משלוח חינם מעל 500 ₪ • משלוח עד הבית תוך 2–5 ימי עסקים • איסוף עצמי מהחנות בחינם
+                  משלוח עד הבית מהיום למחר • ₪{STORE_POLICY.standardShippingPrice}, חינם מעל ₪{STORE_POLICY.freeShippingThreshold} • איסוף עצמי מהחנות בחינם
                 </p>
                 <TrustStrip compact />
               </div>

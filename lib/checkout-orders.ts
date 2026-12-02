@@ -323,20 +323,17 @@ async function findCustomerIdByEmail(email: string): Promise<string | null> {
   }
 }
 
-interface ShippingRate {
-  handle: string;
-  title: string;
-  price: { amount: string };
-}
-
-/** Returns the shipping line for the draft order, or `undefined` when nothing in it is shipped. */
+/**
+ * Returns the shipping line for the draft order, or `undefined` when nothing in it is shipped.
+ * The fee follows STORE_POLICY rather than the Shopify shipping rates, so the order is
+ * charged exactly what the site states.
+ */
 async function pickShippingLine(baseInput: Record<string, unknown>, subtotalHint: number) {
   const data = await adminGraphQL<{
     draftOrderCalculate: {
       calculatedDraftOrder: {
         subtotalPriceSet: { shopMoney: { amount: string } };
         lineItems: Array<{ requiresShipping: boolean }>;
-        availableShippingRates: ShippingRate[];
       } | null;
       userErrors: Array<{ field: string[] | null; message: string }>;
     };
@@ -346,7 +343,6 @@ async function pickShippingLine(baseInput: Record<string, unknown>, subtotalHint
         calculatedDraftOrder {
           subtotalPriceSet ${MONEY}
           lineItems { requiresShipping }
-          availableShippingRates { handle title price { amount } }
         }
         userErrors { field message }
       }
@@ -365,13 +361,6 @@ async function pickShippingLine(baseInput: Record<string, unknown>, subtotalHint
     return undefined;
   }
 
-  const rates = result.calculatedDraftOrder?.availableShippingRates ?? [];
-  if (rates.length) {
-    const cheapest = [...rates].sort((a, b) => Number(a.price.amount) - Number(b.price.amount))[0];
-    return { shippingRateHandle: cheapest.handle };
-  }
-
-  // Fallback rule (matches the store's terms) if Shopify returns no rates
   const subtotal = Number(result.calculatedDraftOrder?.subtotalPriceSet.shopMoney.amount ?? subtotalHint);
   return {
     title: 'משלוח עד הבית',

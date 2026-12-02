@@ -2,9 +2,12 @@
 
 import { getImageProps } from 'next/image';
 import Link from 'next/link';
+import { Store } from 'lucide-react';
 import { useLanguage } from '@/lib/LanguageContext';
+import { STORE_DIRECTIONS_URL, whatsappUrl } from '@/lib/contact';
 import { homeImages } from '@/lib/home-images';
 import { resizedSrcSet } from '@/lib/image-loader';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import AmbientLoop from './AmbientLoop';
 
 /**
@@ -17,6 +20,25 @@ import AmbientLoop from './AmbientLoop';
  */
 // Same crop for the still and the loop, so they sit exactly on top of each other
 const PHOTO_FIT = 'absolute inset-0 h-full w-full object-cover object-top md:object-[center_75%]';
+
+// WhatsApp and directions links. 44px tall on every screen (phones get that height from
+// globals.css anyway), so the rows are spaced the same with touch and with a mouse.
+const CONTACT_LINK =
+  'inline-flex min-h-[44px] items-center whitespace-nowrap text-white transition-opacity hover:opacity-80 md:text-espresso';
+const CONTACT_ICON = 'me-2 inline-block h-[1.1em] w-[1.1em] align-[-0.18em]';
+
+/** Tells the shop owner, on WhatsApp and Telegram, that a visitor tapped one of the contact links. */
+function notifyContactClick(button: 'support' | 'store') {
+  fetch('/api/telegram/notify-contact-click', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ button, pageUrl: window.location.href }),
+    // The tap opens WhatsApp or Maps, and a phone can suspend this page before the request is out
+    keepalive: true,
+  }).catch(() => {
+    // The link opens either way
+  });
+}
 
 export default function HomeHero() {
   const { t, language } = useLanguage();
@@ -51,19 +73,40 @@ export default function HomeHero() {
           <p className="mt-4 max-w-md text-balance text-base leading-relaxed text-white/90 md:mt-6 md:text-lg md:text-stone-dark">
             {t('home.heroDescription')}
           </p>
-          <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-4 md:mt-10">
+          <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-2 md:mt-10">
             <Link
               href="/products"
               className={`inline-flex min-h-[52px] items-center justify-center bg-cream px-9 font-medium text-espresso transition-colors duration-300 hover:bg-cream-deep md:bg-espresso md:text-cream md:hover:bg-espresso-light ${ctaText}`}
             >
               {t('home.heroCta')}
             </Link>
-            <Link
-              href="/about"
-              className={`editorial-link text-white transition-opacity hover:opacity-80 md:text-espresso ${ctaText}`}
-            >
-              {t('home.heroCtaSecondary')}
-            </Link>
+            {/* A pair: when the row is too narrow for all three, both move down together */}
+            <div className={`flex flex-wrap items-center gap-x-7 ${ctaText}`}>
+              <a
+                href={whatsappUrl(t('home.heroSupportMessage'))}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => notifyContactClick('support')}
+                className={CONTACT_LINK}
+              >
+                <span className="editorial-link">
+                  <WhatsAppIcon className={CONTACT_ICON} />
+                  {t('home.heroCtaSupport')}
+                </span>
+              </a>
+              <a
+                href={STORE_DIRECTIONS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => notifyContactClick('store')}
+                className={CONTACT_LINK}
+              >
+                <span className="editorial-link">
+                  <Store className={CONTACT_ICON} strokeWidth={1.5} aria-hidden />
+                  {t('home.heroCtaStore')}
+                </span>
+              </a>
+            </div>
           </div>
         </div>
       </div>

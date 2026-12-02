@@ -5,7 +5,6 @@ import { STORE_POLICY } from '@/lib/store-policy';
 const {
   freeShippingThreshold,
   standardShippingPrice,
-  deliveryBusinessDays,
   returnWindowDays,
   saleExchangeWindowHours,
   returnCourierFee,
@@ -15,7 +14,7 @@ const {
 export const ANSWERS = {
   material:
     'קולקציית Renato Angi עשויה מעור איטלקי אמיתי. בפריטים של מותגים אחרים, כמו Mario Valentino, החומר משתנה מדגם לדגם — עור אמיתי או דמוי עור — והוא מצוין בעמוד של כל מוצר.',
-  shipping: `משלוח עד הבית לכל הארץ תוך ${deliveryBusinessDays.min}–${deliveryBusinessDays.max} ימי עסקים מרגע אישור ההזמנה. המשלוח חינם בהזמנה מעל ₪${freeShippingThreshold}, ומתחת לסכום הזה הוא עולה ₪${standardShippingPrice}.`,
+  shipping: `משלוח עד הבית לכל הארץ מהיום למחר: הזמנה שאושרה היום מגיעה ביום העסקים הבא. המשלוח חינם בהזמנה מעל ₪${freeShippingThreshold}, ומתחת לסכום הזה הוא עולה ₪${standardShippingPrice}.`,
   showroom: `כן. אפשר לראות את הפריטים בחנות שלנו ברחוב ${CONTACT.address}, בימים ${CONTACT.hours}. מומלץ לתאם הגעה מראש בוואטסאפ ${CONTACT.whatsappDisplay}.`,
   exchange: `פריט במחיר מלא אפשר להחליף או לקבל עליו שובר זיכוי בשווי מלא תוך ${returnWindowDays} יום מקבלתו. פריט במבצע או ב-Outlet אפשר להחליף או לקבל עליו זיכוי תוך ${saleExchangeWindowHours} שעות בלבד. בשני המקרים הפריט צריך להיות חדש, בלי סימני שימוש, באריזה המקורית ועם התווית מחוברת.`,
 };

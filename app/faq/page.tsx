@@ -10,7 +10,7 @@ import { SITE_URL, generateBreadcrumbJsonLd, generateFaqJsonLd } from '@/lib/seo
 
 const url = `${SITE_URL}/faq`;
 const description =
-  'תשובות על המוצרים, המשלוחים, התשלום וההחזרות בקלומית: עור איטלקי אמיתי, משלוח תוך 2–5 ימי עסקים, החלפות תוך 14 יום וחנות בתל אביב.';
+  'תשובות על המוצרים, המשלוחים, התשלום וההחזרות בקלומית: עור איטלקי אמיתי, משלוח מהיום למחר, החלפות תוך 14 יום וחנות בתל אביב.';
 
 export const metadata: Metadata = {
   title: 'שאלות נפוצות',

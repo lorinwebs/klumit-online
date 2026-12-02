@@ -81,19 +81,19 @@ export function generateProductJsonLd(product: ProductSchemaInput) {
           '@type': 'DefinedRegion',
           addressCountry: 'IL',
         },
-        // Handling + transit add up to the delivery window promised on /shipping
+        // Shipped the day the order is confirmed, so transit alone is the window promised on /shipping
         deliveryTime: {
           '@type': 'ShippingDeliveryTime',
           handlingTime: {
             '@type': 'QuantitativeValue',
             minValue: 0,
-            maxValue: 1,
+            maxValue: 0,
             unitCode: 'DAY',
           },
           transitTime: {
             '@type': 'QuantitativeValue',
             minValue: minDeliveryDays,
-            maxValue: maxDeliveryDays - 1,
+            maxValue: maxDeliveryDays,
             unitCode: 'DAY',
           },
         },

@@ -3,6 +3,7 @@
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { useLanguage } from '@/lib/LanguageContext';
+import { STORE_POLICY } from '@/lib/store-policy';
 
 export default function ShippingPage() {
   const { t } = useLanguage();
@@ -31,7 +32,7 @@ export default function ShippingPage() {
               </li>
               <li className="flex items-start gap-3">
                 <span className="text-[#1a1a1a] mt-1">•</span>
-                <span>{t('shipping.homeDelivery')} <strong>₪39</strong></span>
+                <span>{t('shipping.homeDelivery')} <strong>₪{STORE_POLICY.standardShippingPrice}</strong></span>
               </li>
               <li className="flex items-start gap-3">
                 <span className="text-[#1a1a1a] mt-1">•</span>

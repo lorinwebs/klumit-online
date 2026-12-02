@@ -3,12 +3,13 @@ import { CONTACT } from '@/lib/contact';
 /**
  * Shipping and returns terms, shared by checkout, the visible FAQ copy and the
  * structured data so they always state the same numbers as /shipping and /returns.
- * The live rate itself is set on the Israel market in Shopify — keep the two in sync.
+ * Site checkout charges home delivery from these numbers; the Shopify Checkout fallback
+ * uses the rate set on the Israel market in Shopify — keep the two in sync.
  */
 export const STORE_POLICY = {
   freeShippingThreshold: 500,
-  standardShippingPrice: 39,
-  deliveryBusinessDays: { min: 2, max: 5 },
+  standardShippingPrice: 19,
+  deliveryBusinessDays: { min: 1, max: 1 },
   returnWindowDays: 14,
   saleExchangeWindowHours: 48,
   returnCourierFee: 29.9,
