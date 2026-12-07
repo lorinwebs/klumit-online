@@ -2,6 +2,7 @@ import { shopifyClient } from '@/lib/shopify';
 import { SITE_URL, productUrl } from '@/lib/seo';
 import { STORE_POLICY } from '@/lib/store-policy';
 import { getSaleInfo } from '@/lib/product-sale';
+import { SITE_PROMOTION, isPromotionActive } from '@/lib/site-promotion';
 import { isProductSoldOut } from '@/lib/product-availability';
 import { isDevOnlyProductHidden } from '@/lib/dev-only-products';
 import { detectProductMaterial, materialSchemaValue } from '@/lib/product-material';
@@ -155,7 +156,10 @@ function productItem(product: FeedProduct): string {
     ...images.slice(1, 11).map((url) => tag('additional_image_link', url)),
     tag('availability', 'in_stock'),
     tag('price', money(sale ? sale.original : price, currency)),
-    sale ? tag('sale_price', money(price, currency)) : '',
+    sale ? tag('sale_price', money(sale.price, currency)) : '',
+    sale && isPromotionActive()
+      ? tag('sale_price_effective_date', `${SITE_PROMOTION.startsAt}/${SITE_PROMOTION.endsAt}`)
+      : '',
     tag('brand', product.vendor || 'Klumit'),
     tag('condition', 'new'),
     gtin ? tag('gtin', gtin) : tag('identifier_exists', 'no'),

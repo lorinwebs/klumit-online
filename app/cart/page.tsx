@@ -12,6 +12,7 @@ import { trackViewCart, trackBeginCheckout } from '@/lib/analytics';
 import { useLanguage } from '@/lib/LanguageContext';
 import { getVariantStockState } from '@/lib/product-availability';
 import { formatShekels as formatPrice } from '@/lib/format-price';
+import { SITE_PROMOTION, isPromotionActive, promotionDiscount, promotionPrice } from '@/lib/site-promotion';
 
 export default function CartPage() {
   const { t } = useLanguage();
@@ -28,6 +29,8 @@ export default function CartPage() {
   } = useCartStore();
   
   const [showStockToast, setShowStockToast] = useState(false);
+  const onPromotion = isPromotionActive();
+  const promoDiscount = onPromotion ? promotionDiscount(getTotal()) : 0;
   const [stockMessage, setStockMessage] = useState('');
 
   // טען רק פעם אחת בטעינה הראשונית
@@ -195,7 +198,14 @@ export default function CartPage() {
                         </p>
                       )}
                       <div className="text-sm md:text-base lg:text-lg font-light text-[#1a1a1a] mb-3 md:mb-4">
-                        ₪{formatPrice(parseFloat(item.price))}
+                        {onPromotion ? (
+                          <>
+                            <span className="text-sale">₪{formatPrice(promotionPrice(parseFloat(item.price)))}</span>{' '}
+                            <span className="text-xs md:text-sm text-gray-500 line-through">₪{formatPrice(parseFloat(item.price))}</span>
+                          </>
+                        ) : (
+                          <>₪{formatPrice(parseFloat(item.price))}</>
+                        )}
                       </div>
                     </div>
                     
@@ -249,7 +259,9 @@ export default function CartPage() {
                   {/* Total Price with Remove Button */}
                   <div className="text-left flex items-start pt-1 flex-shrink-0 gap-2">
                     <div className="text-base md:text-lg lg:text-xl font-light text-[#1a1a1a] whitespace-nowrap">
-                      ₪{formatPrice(parseFloat(item.price) * item.quantity)}
+                      ₪{formatPrice(
+                        (onPromotion ? promotionPrice(parseFloat(item.price)) : parseFloat(item.price)) * item.quantity
+                      )}
                     </div>
                     <button
                       onClick={() => removeItem(item.variantId).catch(() => {})}
@@ -275,6 +287,12 @@ export default function CartPage() {
                       <span>פריטים ({getItemCount()})</span>
                       <span>₪{formatPrice(getTotal())}</span>
                     </div>
+                    {promoDiscount > 0 && (
+                      <div className="flex justify-between text-sale">
+                        <span>הנחת חנוכה {SITE_PROMOTION.percent}%</span>
+                        <span>-₪{formatPrice(promoDiscount)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-gray-700">
                       <span>משלוח</span>
                       <span className="text-gray-500">חינם</span>
@@ -283,7 +301,7 @@ export default function CartPage() {
                       <div className="flex justify-between text-sm md:text-base lg:text-lg">
                         <span className="font-light">סה״כ</span>
                         <span className="font-light text-[#1a1a1a]">
-                          ₪{formatPrice(getTotal())}
+                          ₪{formatPrice(getTotal() - promoDiscount)}
                         </span>
                       </div>
                       <p className="text-xs text-gray-500 mt-2 text-right">כולל מע״מ</p>

@@ -15,6 +15,12 @@ import { useTranslateHTML } from '@/lib/hooks/useTranslateHTML';
 import SoldOutBadge from '@/components/SoldOutBadge';
 import { getVariantStockState, isProductSoldOut } from '@/lib/product-availability';
 import { formatShekels as formatPrice } from '@/lib/format-price';
+import { SITE_PROMOTION, isPromotionActive, promotionPrice } from '@/lib/site-promotion';
+
+/** Price with the store-wide sale applied, or null when no sale is running */
+function salePrice(amount: string): string | null {
+  return isPromotionActive() ? formatPrice(promotionPrice(parseFloat(amount))) : null;
+}
 import {
   detectProductMaterial,
   materialTranslationKey,
@@ -137,9 +143,18 @@ function RelatedProductCard({ relatedProduct, formatPrice }: { relatedProduct: P
         <h3 className="text-xs md:text-sm font-light tracking-tight text-espresso line-clamp-2">
           {relatedProduct.title}
         </h3>
-        <p className="text-xs md:text-sm font-normal text-stone">
-          ₪{formatPrice(relatedProduct.priceRange.minVariantPrice.amount)}
-        </p>
+        {(() => {
+          const amount = relatedProduct.priceRange.minVariantPrice.amount;
+          const sale = salePrice(amount);
+          return sale ? (
+            <p className="text-xs md:text-sm font-normal">
+              <span className="font-semibold text-sale">₪{sale}</span>{' '}
+              <span className="text-stone line-through">₪{formatPrice(amount)}</span>
+            </p>
+          ) : (
+            <p className="text-xs md:text-sm font-normal text-stone">₪{formatPrice(amount)}</p>
+          );
+        })()}
       </Link>
     </div>
   );
@@ -651,7 +666,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
     const productUrl = typeof window !== 'undefined' 
       ? window.location.href 
       : `https://www.klumit-online.co.il/products/${product.handle}`;
-    const text = `${product.title} - ₪${price}\n${productUrl}`;
+    const text = `${product.title} - ₪${promoPrice ?? price}\n${productUrl}`;
     
     // Send notification to Telegram
     try {
@@ -661,7 +676,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
         body: JSON.stringify({
           productTitle: product.title,
           productUrl: productUrl,
-          productPrice: `₪${price}`,
+          productPrice: `₪${promoPrice ?? price}`,
         }),
       });
     } catch (error) {
@@ -728,9 +743,9 @@ export default function ProductClient({ product, relatedProducts: initialRelated
   };
 
   // פורמט מחיר פרימיום
-  const price = currentVariant?.price.amount 
-    ? formatPrice(currentVariant.price.amount) 
-    : formatPrice(product.priceRange.minVariantPrice.amount);
+  const priceAmount = currentVariant?.price.amount ?? product.priceRange.minVariantPrice.amount;
+  const price = formatPrice(priceAmount);
+  const promoPrice = salePrice(priceAmount);
 
   // חילוץ השורה הראשונה מהתיאור (רק טקסט, ללא HTML)
   const extractFirstLine = (description: string | undefined): string => {
@@ -1110,9 +1125,19 @@ export default function ProductClient({ product, relatedProducts: initialRelated
 
                 {/* Price */}
                 <div>
-                  <p className="text-xl md:text-2xl lg:text-3xl font-light text-espresso">
-                    ₪{price}
-                  </p>
+                  {promoPrice ? (
+                    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="text-xl md:text-2xl lg:text-3xl font-normal text-sale">₪{promoPrice}</span>
+                      <span className="text-base md:text-lg font-light text-stone line-through">₪{price}</span>
+                      <span className="bg-sale px-2 py-1 text-xs font-semibold leading-none text-white">
+                        <span dir="ltr">-{SITE_PROMOTION.percent}%</span>
+                      </span>
+                    </p>
+                  ) : (
+                    <p className="text-xl md:text-2xl lg:text-3xl font-light text-espresso">
+                      ₪{price}
+                    </p>
+                  )}
                   <p className="text-xs font-light text-stone mt-1">{t('products.includingVAT')}</p>
                 </div>
 
@@ -1381,7 +1406,14 @@ export default function ProductClient({ product, relatedProducts: initialRelated
           </a>
           <div className="mx-auto flex max-w-md items-center gap-4">
             <div className="flex-1">
-              <p className="text-lg font-light text-espresso">₪{price}</p>
+              {promoPrice ? (
+                <p className="flex items-baseline gap-2">
+                  <span className="text-lg font-normal text-sale">₪{promoPrice}</span>
+                  <span className="text-sm font-light text-stone line-through">₪{price}</span>
+                </p>
+              ) : (
+                <p className="text-lg font-light text-espresso">₪{price}</p>
+              )}
               <p className="line-clamp-2 text-xs font-light text-stone">{product.title}</p>
             </div>
             {isInCart ? (

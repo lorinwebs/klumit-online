@@ -199,6 +199,12 @@ interface DraftOrderNode {
 function toSummary(node: DraftOrderNode): DraftOrderSummary {
   const ref = draftIdToRef(node.id);
   const attr = (key: string) => node.customAttributes.find((a) => a.key === key)?.value || '';
+  // Shopify's subtotalPriceSet already has product discounts taken off; the summary shows the
+  // subtotal before them, so subtotal − discount + shipping adds up to the total.
+  const subtotalBeforeDiscounts = node.lineItems.edges.reduce(
+    (sum, { node: line }) => sum + Number(line.originalUnitPriceSet.shopMoney.amount) * line.quantity,
+    0
+  );
   return {
     id: node.id,
     ref,
@@ -206,7 +212,7 @@ function toSummary(node: DraftOrderNode): DraftOrderSummary {
     name: node.name,
     status: node.status,
     currency: node.totalPriceSet.shopMoney.currencyCode,
-    subtotal: Number(node.subtotalPriceSet.shopMoney.amount),
+    subtotal: Math.round(subtotalBeforeDiscounts * 100) / 100 || Number(node.subtotalPriceSet.shopMoney.amount),
     shipping: Number(node.totalShippingPriceSet.shopMoney.amount),
     discount: Number(node.totalDiscountsSet.shopMoney.amount),
     total: Number(node.totalPriceSet.shopMoney.amount),

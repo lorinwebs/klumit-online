@@ -8,6 +8,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import FloatingCart from './FloatingCart';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useHasSale } from '@/lib/SaleContext';
+import { PROMOTION_ANNOUNCEMENT, isPromotionActive } from '@/lib/site-promotion';
 
 /** Brands with a landing page link to it (see lib/brand-pages); the rest open the filtered catalog */
 const BRANDS = [
@@ -158,15 +159,16 @@ export default function Header() {
           const slideLink =
             'animate-reveal-fade flex !min-h-0 flex-1 items-center justify-center px-4 py-2 transition-opacity hover:opacity-80';
           if (slide.type === 'promo') {
+            const onPromotion = isPromotionActive();
             return (
               <Link
                 key={`promo-${slideIndex}`}
-                href="#k-club"
+                href={onPromotion ? '/products?tab=all' : '#k-club'}
                 className={`${slideLink} ${
                   isHe ? 'text-[13px]' : 'text-[11px] uppercase tracking-[0.16em]'
                 }`}
               >
-                {t('footer.kClubTagline')}
+                {onPromotion ? PROMOTION_ANNOUNCEMENT[language] : t('footer.kClubTagline')}
               </Link>
             );
           }

@@ -2,6 +2,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import HomeHero from '@/components/home/HomeHero';
 import HomeProductSection from '@/components/home/HomeProductSection';
+import PromotionBanner from '@/components/home/PromotionBanner';
 import dynamic from 'next/dynamic';
 import type { Metadata } from 'next';
 import {
@@ -85,6 +86,7 @@ export default async function Home() {
     <div className="min-h-screen flex flex-col bg-cream">
       <Header />
       <main id="main-content" className="flex-grow" role="main">
+        <PromotionBanner />
         <HomeHero />
         <HomeProductSection initialProducts={initialProducts} />
         <HomeEditorialSplit />

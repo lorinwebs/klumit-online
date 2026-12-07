@@ -24,6 +24,7 @@ import {
 import { formatShekels as formatPrice } from '@/lib/format-price';
 import { CONTACT } from '@/lib/contact';
 import { STORE_POLICY, deliveryFee, type DeliveryMethod } from '@/lib/store-policy';
+import { SITE_PROMOTION, isPromotionActive, promotionDiscount } from '@/lib/site-promotion';
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -56,6 +57,9 @@ export default function CheckoutPage() {
     deliveryMethod: 'shipping' as DeliveryMethod,
   });
   const isPickup = formData.deliveryMethod === 'pickup';
+  // During the store-wide sale Shopify takes the discount off automatically and coupons don't stack with it
+  const onPromotion = isPromotionActive();
+  const activeDiscountCode = onPromotion ? null : appliedDiscountCode;
   const missingAddress = !isPickup && (!formData.address || !formData.city);
 
   const hasTrackedCheckout = useRef(false);
@@ -296,27 +300,33 @@ export default function CheckoutPage() {
     return () => clearTimeout(timer);
   }, [formData.address, formData.city, formData.zipCode, lookupZipCode]);
 
+  const localSubtotal = items.reduce((total, item) => total + parseFloat(item.price) * item.quantity, 0);
+  const promoDiscount = onPromotion ? promotionDiscount(localSubtotal) : 0;
+
   const calculatedTotal = useMemo(() => {
+    if (onPromotion) {
+      return localSubtotal - promoDiscount;
+    }
+
     // אם יש לנו מחיר סופי מ-Shopify (אחרי הנחה ומסים), זה הערך הכי מדויק
     if (cartTotal !== null) {
       return cartTotal;
     }
 
     // חישוב ידני זמני רק אם הקופון הוזן אבל העגלה טרם נוצרה ב-Shopify
-    const localSubtotal = items.reduce((total, item) => total + parseFloat(item.price) * item.quantity, 0);
     if (appliedDiscountCode && discountAmount > 0) {
       return Math.max(0, localSubtotal - discountAmount);
     }
     
     return localSubtotal;
-  }, [items, cartTotal, appliedDiscountCode, discountAmount]);
+  }, [onPromotion, localSubtotal, promoDiscount, cartTotal, appliedDiscountCode, discountAmount]);
 
   // Estimate only — the payment page shows the amount Shopify actually charges
   const shippingFee = deliveryFee(formData.deliveryMethod, calculatedTotal);
 
   const getSubtotal = () => {
     // העדפה ל-subtotal מ-Shopify אם קיים
-    if (cartSubtotal !== null) {
+    if (cartSubtotal !== null && !onPromotion) {
       return cartSubtotal;
     }
     return items.reduce((total, item) => total + parseFloat(item.price) * item.quantity, 0);
@@ -562,8 +572,8 @@ export default function CheckoutPage() {
           notes: formData.notes,
         },
         lines: items.map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
-        discountCode: appliedDiscountCode,
-        subtotalHint: getSubtotal(),
+        discountCode: activeDiscountCode,
+        subtotalHint: onPromotion ? calculatedTotal : getSubtotal(),
         deliveryMethod: formData.deliveryMethod,
       }),
     });
@@ -714,7 +724,7 @@ export default function CheckoutPage() {
                   phone: formattedPhone,
                   countryCode: 'IL',
                 },
-                discountCodes: appliedDiscountCode ? [appliedDiscountCode] : [],
+                discountCodes: activeDiscountCode ? [activeDiscountCode] : [],
               },
             }) as { cartCreate?: { cart?: { id?: string; checkoutUrl?: string }; userErrors?: Array<{ field: string[]; message: string }> } };
 
@@ -772,13 +782,13 @@ export default function CheckoutPage() {
             await loadFromShopify();
             
             // אם יש קופון שהוחל, החל אותו על העגלה החדשה
-            if (appliedDiscountCode) {
+            if (activeDiscountCode) {
               try {
                 const discountResponse = await shopifyClient.request(
                   UPDATE_CART_DISCOUNT_CODES_MUTATION,
                   {
                     cartId: currentCartId,
-                    discountCodes: [appliedDiscountCode],
+                    discountCodes: [activeDiscountCode],
                   }
                 ) as {
                   cartDiscountCodesUpdate?: {
@@ -906,13 +916,13 @@ export default function CheckoutPage() {
         }
 
         // Step 3: Apply discount code if exists
-        if (appliedDiscountCode) {
+        if (activeDiscountCode) {
           try {
             await shopifyClient.request(
               UPDATE_CART_DISCOUNT_CODES_MUTATION,
               {
                 cartId: currentCartId,
-                discountCodes: [appliedDiscountCode],
+                discountCodes: [activeDiscountCode],
               }
             );
           } catch (discountError) {
@@ -974,7 +984,7 @@ export default function CheckoutPage() {
                   phone: formattedPhone,
                   countryCode: 'IL',
                 },
-                discountCodes: appliedDiscountCode ? [appliedDiscountCode] : [],
+                discountCodes: activeDiscountCode ? [activeDiscountCode] : [],
               },
             }) as { cartCreate?: { cart?: { id?: string; checkoutUrl?: string }; userErrors?: Array<{ field: string[]; message: string }> } };
             
@@ -1427,13 +1437,19 @@ export default function CheckoutPage() {
                     <span className="font-light text-gray-600">סה״כ ביניים</span>
                     <span className="font-light">₪{formatPrice(getSubtotal())}</span>
                   </div>
-                  {appliedDiscountCode && discountAmount > 0 && (
+                  {promoDiscount > 0 && (
+                    <div className="flex justify-between text-sm text-sale">
+                      <span className="font-light">הנחת חנוכה {SITE_PROMOTION.percent}%</span>
+                      <span className="font-light">-₪{formatPrice(promoDiscount)}</span>
+                    </div>
+                  )}
+                  {activeDiscountCode && discountAmount > 0 && (
                     <div className="flex justify-between text-sm text-green-600">
                       <span className="font-light">הנחה ({appliedDiscountCode})</span>
                       <span className="font-light">-₪{formatPrice(discountAmount)}</span>
                     </div>
                   )}
-                  {appliedDiscountCode && discountAmount === 0 && (
+                  {activeDiscountCode && discountAmount === 0 && (
                     <div className="flex justify-between text-sm text-gray-500">
                       <span className="font-light">הנחה ({appliedDiscountCode})</span>
                       <span className="font-light">מוחל</span>
@@ -1458,7 +1474,11 @@ export default function CheckoutPage() {
                 <h3 className="text-xs font-light mb-2 text-right text-gray-600">
                   קוד קופון
                 </h3>
-                {appliedDiscountCode ? (
+                {onPromotion ? (
+                  <p className="text-xs font-light leading-relaxed text-stone-dark text-right">
+                    בזמן מבצע החנוכה ההנחה של {SITE_PROMOTION.percent}% כבר מחושבת, ואין צורך בקופון. לא ניתן לשלב קופונים במבצע.
+                  </p>
+                ) : appliedDiscountCode ? (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between bg-green-50 border border-green-200 p-3 rounded-sm">
                       <div className="flex items-center gap-2 flex-1">
