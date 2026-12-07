@@ -4,7 +4,8 @@ import Footer from '@/components/Footer';
 import MytheresaGrid from '@/components/MytheresaGrid';
 import JsonLd from '@/components/seo/JsonLd';
 import SeoGuide, { siteGuideLinks } from '@/components/seo/SeoGuide';
-import { CATEGORY_PAGES } from '@/lib/category-pages';
+import { SubcategoryLinks } from '@/components/seo/SubcategoryLandingPage';
+import { CATEGORY_PAGES, SUBCATEGORY_PAGES } from '@/lib/category-pages';
 import type { ProductCategory } from '@/lib/product-search';
 import { fetchCatalogProducts } from '@/lib/products-server';
 import {
@@ -37,6 +38,7 @@ export default async function CategoryLandingPage({ category }: { category: Prod
   const page = CATEGORY_PAGES[category];
   const url = `${SITE_URL}${page.path}`;
   const products = await fetchCatalogProducts(category);
+  const subpages = SUBCATEGORY_PAGES.filter((subpage) => subpage.categories.includes(category));
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -57,7 +59,13 @@ export default async function CategoryLandingPage({ category }: { category: Prod
       <JsonLd data={generateFaqJsonLd(page.faq)} />
       <Header />
       <main id="main-content" className="flex-grow" role="main">
-        <MytheresaGrid category={category} showViewAll={false} initialProducts={products} />
+        <MytheresaGrid
+          category={category}
+          showViewAll={false}
+          initialProducts={products}
+          heading={page.heading}
+          subnav={<SubcategoryLinks pages={subpages} className="justify-center md:justify-start" />}
+        />
         <SeoGuide
           title={page.guideTitle}
           sections={page.sections}

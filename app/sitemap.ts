@@ -1,9 +1,9 @@
 import { MetadataRoute } from 'next';
 import { BRAND_PAGES, brandPath } from '@/lib/brand-pages';
-import { CATEGORY_PAGES } from '@/lib/category-pages';
+import { CATEGORY_PAGES, MIN_SUBCATEGORY_PRODUCTS, SUBCATEGORY_PAGES } from '@/lib/category-pages';
 import { SITE_URL } from '@/lib/seo';
 import { shopifyClient } from '@/lib/shopify';
-import { hasSaleProducts } from '@/lib/products-server';
+import { fetchCatalogProducts, filterSubcategoryProducts, hasSaleProducts } from '@/lib/products-server';
 
 export const revalidate = 60;
 
@@ -67,6 +67,10 @@ async function fetchAllProductHandles(): Promise<
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const hasSale = await hasSaleProducts();
+  const inStock = await fetchCatalogProducts('all');
+  const subcategoryPages = SUBCATEGORY_PAGES.filter(
+    (page) => filterSubcategoryProducts(inStock, page).length >= MIN_SUBCATEGORY_PRODUCTS
+  );
 
   const staticPages: MetadataRoute.Sitemap = [
     {
@@ -86,6 +90,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(),
       changeFrequency: 'daily' as const,
       priority: 0.9,
+    })),
+    ...subcategoryPages.map((page) => ({
+      url: `${BASE_URL}${page.path}`,
+      lastModified: new Date(),
+      changeFrequency: 'daily' as const,
+      priority: 0.85,
     })),
     ...BRAND_PAGES.map((brand) => ({
       url: `${BASE_URL}${brandPath(brand)}`,

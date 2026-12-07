@@ -6,6 +6,8 @@ export const CONTACT = {
   address: 'גאולה 45, תל אביב',
   hours: "א׳–ה׳ 10:00–17:00",
   instagramUrl: 'https://www.instagram.com/klumit_bags/',
+  /** The store's Google Business Profile (ratings and reviews) */
+  googleMapsUrl: 'https://www.google.com/maps?cid=8241315058205569590',
 } as const;
 
 export function whatsappUrl(text?: string): string {

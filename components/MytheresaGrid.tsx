@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
+import { useEffect, useState, useRef, useMemo, useCallback, type ReactNode } from 'react';
 import Link from 'next/link';
 import { SlidersHorizontal } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -33,6 +33,10 @@ interface MytheresaGridProps {
   initialProducts?: CatalogProduct[];
   /** Show only this collection, in its Shopify admin order (sorting by "new" keeps that order) */
   collectionHandle?: string;
+  /** Hebrew H1 that replaces the catalog label (the other languages keep the translated label) */
+  heading?: string;
+  /** Shown under the heading, e.g. links to sub-category pages */
+  subnav?: ReactNode;
 }
 
 /** Two rows: 2-col mobile → 4, 3-col md → 6, 4-col lg → 8 */
@@ -62,8 +66,10 @@ export default function MytheresaGrid({
   searchQuery,
   initialProducts,
   collectionHandle,
+  heading,
+  subnav,
 }: MytheresaGridProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [products, setProducts] = useState<Product[]>(initialProducts ?? []);
   const [loading, setLoading] = useState(!initialProducts);
   const [sortBy, setSortBy] = useState<'new' | 'price-low' | 'price-high'>('new');
@@ -316,6 +322,7 @@ export default function MytheresaGrid({
   const catalogHeading = (() => {
     const q = searchQuery?.trim();
     if (q) return `${t('header.search')}: ${q}`;
+    if (heading && language === 'he') return heading;
     if (category === 'bags') return t('products.shopBags');
     if (category === 'belts') return t('products.shopBelts');
     if (category === 'wallets') return t('products.shopWallets');
@@ -352,6 +359,7 @@ export default function MytheresaGrid({
           <p className="mt-2 text-[11px] tracking-[0.14em] uppercase text-black/40">
             {productPool.length} {t('products.productCount')}
           </p>
+          {subnav}
         </div>
       )}
 

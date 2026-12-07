@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import FaqList from '@/components/seo/FaqList';
 import { BRAND_PAGES, brandPath } from '@/lib/brand-pages';
-import { CATEGORY_PAGES, type GuideSection } from '@/lib/category-pages';
+import { CATEGORY_PAGES, SUBCATEGORY_PAGES, type GuideSection } from '@/lib/category-pages';
 import type { FaqItem } from '@/lib/seo';
 
 /** Internal links to the other landing and help pages */
 export function siteGuideLinks(currentPath: string) {
   return [
     ...Object.values(CATEGORY_PAGES).map((page) => ({ href: page.path, label: page.name })),
+    ...SUBCATEGORY_PAGES.map((page) => ({ href: page.path, label: page.name })),
     ...BRAND_PAGES.map((brand) => ({ href: brandPath(brand), label: brand.name })),
     { href: '/faq', label: 'שאלות נפוצות' },
     { href: '/shipping', label: 'משלוחים' },

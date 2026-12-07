@@ -6,15 +6,24 @@ const FAUX_PATTERNS =
 const LEATHER_PATTERNS =
   /עור\s*אמיתי|genuine\s*leather|real\s*leather|full[\s-]?grain|top[\s-]?grain|nappa|italian\s*leather|עור\s*איטלקי|100%\s*leather|מעור\s|מעור$|cowhide|calfskin|lambskin|goatskin|\bleather\b/i;
 
+/** Shopify material tags (see MATERIAL_TAGS in lib/category-pages); they override the text. */
+const MATERIAL_TAG = /^material:(leather|faux|textile|straw)$/m;
+
 /**
  * Infer product material from Shopify title/description/tags text.
- * Faux cues win over generic "leather"/"עור" so "דמוי עור" is never treated as real leather.
+ * A material:* tag wins. Otherwise faux cues win over generic "leather"/"עור",
+ * so "דמוי עור" is never treated as real leather.
  */
 export function detectProductMaterial(
   ...parts: Array<string | null | undefined>
 ): ProductMaterial {
   const text = parts.filter(Boolean).join('\n');
   if (!text.trim()) return 'unknown';
+
+  const tagged = text.match(MATERIAL_TAG)?.[1];
+  if (tagged === 'leather') return 'leather';
+  if (tagged === 'faux') return 'faux';
+  if (tagged) return 'unknown';
 
   if (FAUX_PATTERNS.test(text)) return 'faux';
 

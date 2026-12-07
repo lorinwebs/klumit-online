@@ -8,6 +8,8 @@ export interface BrandPage {
   /** Case-insensitive substring of the Shopify vendor */
   vendorMatch: string;
   title: string;
+  /** H1 when it should differ from the brand name, e.g. to carry the phrase shoppers search for */
+  heading?: string;
   description: string;
   intro: string[];
   faq: FaqItem[];
@@ -47,11 +49,12 @@ export const BRAND_PAGES: BrandPage[] = [
     slug: 'mario-valentino',
     name: 'Mario Valentino',
     vendorMatch: 'valentino',
-    title: 'Mario Valentino – תיקים, ארנקים וחגורות',
+    title: 'תיקי ולנטינו – Mario Valentino: תיקים, ארנקים וחגורות',
+    heading: 'תיקי ולנטינו – Mario Valentino',
     description:
-      'Mario Valentino בקלומית: תיקי טוט, תיקי כתף, תיקי גב, תיקי צד לגבר, ארנקים, מחזיקי כרטיסים וחגורות. משלוח מהיום למחר, חינם מעל ₪500.',
+      'תיקי ולנטינו של Mario Valentino בקלומית: תיקי טוט, תיקי כתף, תיקי גב, תיקי צד לגבר, ארנקים, מחזיקי כרטיסים וחגורות. משלוח מהיום למחר, חינם מעל ₪500.',
     intro: [
-      'Mario Valentino הוא בית אופנה איטלקי שנוסד בנאפולי ב-1952 ומעצב תיקים, נעליים ואביזרים. על חלק מהפריטים מופיע הלוגו VALENTINO.',
+      'תיקי ולנטינו שבקלומית הם של Mario Valentino, בית אופנה איטלקי שנוסד בנאפולי ב-1952 ומעצב תיקים, נעליים ואביזרים. על חלק מהפריטים מופיע הלוגו VALENTINO, אבל זה מותג נפרד מ-Valentino Garavani.',
       'בקלומית תמצאו מבחר מהקולקציה: תיקי טוט ותיקי כתף, תיקי גב, תיקי צד ומסנג׳ר לגבר, ארנקים, מחזיקי כרטיסים וחגורות עם אבזם V.',
     ],
     faq: [

@@ -14,6 +14,8 @@ export interface CategoryPage {
   /** Short name for breadcrumbs */
   name: string;
   title: string;
+  /** Hebrew H1: the phrase shoppers search for, not a catalog label */
+  heading: string;
   description: string;
   guideTitle: string;
   sections: GuideSection[];
@@ -26,7 +28,8 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
     category: 'bags',
     path: '/bags',
     name: 'תיקים',
-    title: 'תיקים מאיטליה – תיקי עור, כתף, צד וגב',
+    title: 'תיקים לנשים ולגברים מאיטליה – כתף, צד, יד וגב',
+    heading: 'תיקים לנשים ולגברים',
     description:
       'תיקים מאיטליה מבית Renato Angi (עור איטלקי אמיתי), Mario Valentino ועוד: תיקי כתף, תיקי צד, תיקי גב ותיקי ערב. משלוח מהיום למחר, חינם מעל ₪500.',
     guideTitle: 'איך בוחרים תיק',
@@ -61,7 +64,8 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
     category: 'belts',
     path: '/belts',
     name: 'חגורות',
-    title: 'חגורות מעוצבות מאיטליה',
+    title: 'חגורות לנשים – חגורות מעוצבות מאיטליה',
+    heading: 'חגורות לנשים',
     description:
       'חגורות בעיצוב איטלקי ממותגים כמו Mario Valentino, עם אבזמים מעוצבים. משלוח עד הבית מהיום למחר, חינם מעל ₪500.',
     guideTitle: 'איך בוחרים חגורה',
@@ -95,7 +99,8 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
     category: 'wallets',
     path: '/wallets',
     name: 'ארנקים',
-    title: 'ארנקים ומחזיקי כרטיסים מאיטליה לנשים ולגברים',
+    title: 'ארנקים לנשים ולגברים – ארנקי עור ומחזיקי כרטיסים מאיטליה',
+    heading: 'ארנקים לנשים ולגברים',
     description:
       'ארנקים ומחזיקי כרטיסים מאיטליה ממותגים כמו Mario Valentino ו-Renato Angi, לנשים ולגברים. משלוח מהיום למחר, חינם מעל ₪500.',
     guideTitle: 'איך בוחרים ארנק',
@@ -127,3 +132,233 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
     ],
   },
 };
+
+/**
+ * Shopify product tags that sort products into the sub-category pages below.
+ * Set them in Shopify admin; a product can carry several type:* tags.
+ */
+export const PRODUCT_TAGS = {
+  shoulder: 'type:shoulder',
+  handbag: 'type:handbag',
+  crossbody: 'type:crossbody',
+  backpack: 'type:backpack',
+  women: 'gender:women',
+  men: 'gender:men',
+  leather: 'material:leather',
+  evening: 'occasion:evening',
+} as const;
+
+/** Below this many in-stock products a sub-category page is noindex and left out of the sitemap. */
+export const MIN_SUBCATEGORY_PRODUCTS = 4;
+
+export interface SubcategoryPage {
+  slug: string;
+  path: string;
+  /** Category the breadcrumb goes back to; null for top-level pages such as /men */
+  parent: ProductCategory | null;
+  /** Short name for breadcrumbs and links */
+  name: string;
+  title: string;
+  /** H1: the phrase shoppers search for */
+  heading: string;
+  description: string;
+  intro: string[];
+  /** A product is listed when it belongs to one of these categories… */
+  categories: ProductCategory[];
+  /** …carries every one of these tags… */
+  tags: string[];
+  /** …and none of these. */
+  excludeTags?: string[];
+  faq: FaqItem[];
+}
+
+const MATERIAL_VARIES =
+  'רוב התיקים באתר עשויים מעור אמיתי, וחלקם מדמוי עור או מניילון עם פרטי עור. החומר של כל דגם מצוין בעמוד המוצר.';
+
+export const SUBCATEGORY_PAGES: SubcategoryPage[] = [
+  {
+    slug: 'shoulder-bags',
+    path: '/bags/shoulder-bags',
+    parent: 'bags',
+    name: 'תיקי כתף',
+    title: 'תיקי כתף לנשים – Renato Angi ו-Mario Valentino',
+    heading: 'תיקי כתף לנשים',
+    description:
+      'תיקי כתף לנשים מאיטליה: תיקי הובו, תיקי כתף עם דש ותיקי כתף מעור קלוע של Renato Angi ו-Mario Valentino. משלוח מהיום למחר, חינם מעל ₪500.',
+    intro: [
+      'תיקי כתף לנשים של Renato Angi ו-Mario Valentino: תיקי הובו, תיקי כתף עם דש, תיקי כתף מעור קלוע ותיקי כתף עם פרווה.',
+      'תיק כתף בינוני מחזיק טלפון, ארנק ומפתחות ומתאים ליום-יום. לעבודה כדאי לבדוק בעמוד המוצר שהמידות מתאימות לטאבלט או למחשב.',
+    ],
+    categories: ['bags'],
+    tags: [PRODUCT_TAGS.shoulder],
+    excludeTags: [PRODUCT_TAGS.men],
+    faq: [
+      { question: 'האם תיקי הכתף עשויים מעור אמיתי?', answer: MATERIAL_VARIES },
+      { question: 'אפשר לראות את התיקים לפני שקונים?', answer: ANSWERS.showroom },
+      { question: 'כמה זמן לוקח המשלוח?', answer: ANSWERS.shipping },
+    ],
+  },
+  {
+    slug: 'handbags',
+    path: '/bags/handbags',
+    parent: 'bags',
+    name: 'תיקי יד',
+    title: 'תיקי יד לנשים – תיקי טוט ותיקי יד מעור',
+    heading: 'תיקי יד לנשים',
+    description:
+      'תיקי יד לנשים מאיטליה: תיקי טוט, תיקי יד קטנים ותיקי יד מיני של Renato Angi, Mario Valentino ו-ByByblos. משלוח מהיום למחר, חינם מעל ₪500.',
+    intro: [
+      'תיקי יד לנשים: תיקי טוט גדולים לעבודה, תיקי יד קטנים ותיקי יד מיני של Renato Angi, Mario Valentino ו-ByByblos.',
+      'לחלק מהדגמים יש גם רצועת כתף, ואז אפשר לשאת אותם ביד או על הכתף. זה מצוין בתיאור של כל תיק.',
+    ],
+    categories: ['bags'],
+    tags: [PRODUCT_TAGS.handbag],
+    excludeTags: [PRODUCT_TAGS.men],
+    faq: [
+      {
+        question: 'אפשר לשאת תיק יד גם על הכתף?',
+        answer:
+          'בחלק מהדגמים כן: יש להם רצועת כתף נוספת, לפעמים נשלפת. זה מצוין בתיאור של כל תיק.',
+      },
+      { question: 'האם תיקי היד עשויים מעור אמיתי?', answer: MATERIAL_VARIES },
+      { question: 'כמה זמן לוקח המשלוח?', answer: ANSWERS.shipping },
+    ],
+  },
+  {
+    slug: 'crossbody-bags',
+    path: '/bags/crossbody-bags',
+    parent: 'bags',
+    name: 'תיקי צד',
+    title: 'תיקי צד לנשים – תיקי קרוסבודי ותיקי צד מעור',
+    heading: 'תיקי צד לנשים',
+    description:
+      'תיקי צד לנשים מאיטליה: תיקי קרוסבודי קטנים, תיקי צד לטלפון ותיקי צד מעור. משלוח מהיום למחר, חינם מעל ₪500.',
+    intro: [
+      'תיקי צד לנשים: תיקי קרוסבודי קטנים לטלפון ולארנק, ותיקי צד גדולים יותר ליום שלם.',
+      'תיק צד נישא באלכסון על הגוף ומשאיר את הידיים פנויות. אורך הרצועה והמידות מפורטים בעמוד של כל תיק.',
+    ],
+    categories: ['bags'],
+    tags: [PRODUCT_TAGS.crossbody],
+    excludeTags: [PRODUCT_TAGS.men],
+    faq: [
+      {
+        question: 'מה ההבדל בין תיק צד לתיק כתף?',
+        answer:
+          'תיק צד (קרוסבודי) נישא באלכסון על הגוף, עם רצועה ארוכה שעוברת מעל הכתף הנגדית. תיק כתף נישא על כתף אחת. יש דגמים שמתאימים לשתי הדרכים, עם רצועה מתכווננת או נשלפת.',
+      },
+      { question: 'יש גם תיקי צד לגבר?', answer: 'כן. תיקי הצד לגבר נמצאים בעמוד התיקים והארנקים לגבר.' },
+      { question: 'כמה זמן לוקח המשלוח?', answer: ANSWERS.shipping },
+    ],
+  },
+  {
+    slug: 'backpacks',
+    path: '/bags/backpacks',
+    parent: 'bags',
+    name: 'תיקי גב',
+    title: 'תיקי גב לנשים – תיקי גב מעור ואלגנטיים',
+    heading: 'תיקי גב לנשים',
+    description:
+      'תיקי גב לנשים מעור ומדמוי עור של Renato Angi, Mario Valentino ו-ByByblos, לעבודה, ללימודים ולעיר. משלוח מהיום למחר, חינם מעל ₪500.',
+    intro: [
+      'תיקי גב לנשים מעור ומדמוי עור של Renato Angi, Mario Valentino ו-ByByblos, לעבודה, ללימודים ולעיר.',
+      'בחלק מהדגמים יש תא לאייפד או תא נסתר בגב התיק. המידות של כל תיק מפורטות בעמוד המוצר.',
+    ],
+    categories: ['bags'],
+    tags: [PRODUCT_TAGS.backpack],
+    excludeTags: [PRODUCT_TAGS.men],
+    faq: [
+      {
+        question: 'יש תיק גב שמתאים לאייפד או לטאבלט?',
+        answer: `בחלק מתיקי הגב יש תא ייעודי לאייפד, וזה מצוין בתיאור. כדאי להשוות את המידות שבעמוד המוצר למידות המכשיר עצמו, ואם לא בטוחים, לשלוח לנו הודעה בוואטסאפ ${CONTACT.whatsappDisplay}.`,
+      },
+      { question: 'האם תיקי הגב עשויים מעור אמיתי?', answer: MATERIAL_VARIES },
+      { question: 'כמה זמן לוקח המשלוח?', answer: ANSWERS.shipping },
+    ],
+  },
+  {
+    slug: 'evening-bags',
+    path: '/bags/evening-bags',
+    parent: 'bags',
+    name: 'תיקי ערב',
+    title: 'תיקי ערב לנשים – תיקי ערב מעור ותיקים קטנים לאירוע',
+    heading: 'תיקי ערב לנשים',
+    description:
+      'תיקי ערב לנשים לאירועים ולחתונות: תיקי יד מיני, קלאץ\' מעור נאפה ותיקי כתף עם רצועת שרשרת. משלוח מהיום למחר, חינם מעל ₪500.',
+    intro: [
+      'תיקי ערב לנשים לאירועים, לחתונות וליציאות: תיקי יד מיני, קלאץ\' מעור נאפה ותיקי כתף עם רצועת שרשרת.',
+      'הם קטנים מספיק כדי ללוות שמלת ערב, וגדולים מספיק לטלפון, לכרטיסים ולשפתון. המידות של כל תיק מפורטות בעמוד המוצר.',
+    ],
+    categories: ['bags'],
+    tags: [PRODUCT_TAGS.evening],
+    faq: [
+      {
+        question: 'מה נכנס בתיק ערב קטן?',
+        answer:
+          'בתיק ערב מיני נכנסים בדרך כלל טלפון, מחזיק כרטיסים, מפתחות ושפתון. המידות של כל תיק מפורטות בעמוד המוצר.',
+      },
+      { question: 'אפשר לראות את התיקים לפני שקונים?', answer: ANSWERS.showroom },
+      { question: 'כמה זמן לוקח המשלוח?', answer: ANSWERS.shipping },
+    ],
+  },
+  {
+    slug: 'leather-bags-for-women',
+    path: '/bags/leather-bags-for-women',
+    parent: 'bags',
+    name: 'תיקי עור לנשים',
+    title: 'תיקי עור לנשים – תיקי עור איטלקיים של Renato Angi',
+    heading: 'תיקי עור לנשים',
+    description:
+      'תיקי עור אמיתי לנשים מאיטליה: תיקי כתף, תיקי יד, תיקי צד ותיקי גב של Renato Angi Venezia, שקלומית מייבאת לישראל באופן בלעדי. משלוח מהיום למחר.',
+    intro: [
+      'בעמוד הזה מוצגים רק תיקים מעור אמיתי. רובם של Renato Angi Venezia, מותג תיקים איטלקי מוונציה שקלומית מייבאת לישראל באופן בלעדי.',
+      'סוג העור מצוין בעמוד של כל מוצר: עור מגורען, עור נאפה רך או עור קלוע. בחנות בתל אביב אפשר למשש את העור לפני שקונים.',
+    ],
+    categories: ['bags'],
+    tags: [PRODUCT_TAGS.leather, PRODUCT_TAGS.women],
+    faq: [
+      {
+        question: 'איך יודעים שהתיק עשוי מעור אמיתי?',
+        answer:
+          'בעמוד הזה מוצגים רק דגמים מעור אמיתי, ובעמוד של כל מוצר מצוין ממה הוא עשוי. בחנות אפשר למשש את העור ולבדוק את התווית לפני שקונים.',
+      },
+      { question: 'אפשר לראות את התיקים לפני שקונים?', answer: ANSWERS.showroom },
+      { question: 'כמה זמן לוקח המשלוח?', answer: ANSWERS.shipping },
+    ],
+  },
+  {
+    slug: 'men',
+    path: '/men',
+    parent: null,
+    name: 'תיקים וארנקים לגבר',
+    title: 'תיקים וארנקים לגבר – תיקי צד וארנקי עור מאיטליה',
+    heading: 'תיקים וארנקים לגבר',
+    description:
+      'תיקים וארנקים לגבר של Renato Angi ו-Mario Valentino: תיקי צד, תיק סלינג, תיק מסנג׳ר וארנקי עור. משלוח מהיום למחר, חינם מעל ₪500.',
+    intro: [
+      'תיקים וארנקים לגבר של Renato Angi ו-Mario Valentino: תיקי צד, תיק סלינג, תיק מסנג׳ר וארנקי עור.',
+      'יש דגמים מעור אמיתי, מדמוי עור ומבד טקסטיל עמיד. החומר והמידות של כל דגם מפורטים בעמוד המוצר.',
+    ],
+    categories: ['bags', 'wallets'],
+    tags: [PRODUCT_TAGS.men],
+    faq: [
+      {
+        question: 'ממה עשויים התיקים והארנקים לגבר?',
+        answer: 'יש דגמים מעור אמיתי, מדמוי עור ומבד טקסטיל עמיד. החומר של כל דגם מצוין בעמוד המוצר.',
+      },
+      {
+        question: 'קונים ארנק במתנה. אפשר להחליף אם הוא לא מתאים?',
+        answer: `${ANSWERS.exchange} מתאמים את ההחלפה מראש בוואטסאפ ${CONTACT.whatsappDisplay}.`,
+      },
+      { question: 'כמה זמן לוקח המשלוח?', answer: ANSWERS.shipping },
+    ],
+  },
+];
+
+export function getSubcategoryPage(slug: string) {
+  return SUBCATEGORY_PAGES.find((page) => page.slug === slug);
+}
+
+/** Sub-category pages listed under one category (e.g. the bag types under /bags) */
+export function subcategoriesOf(category: ProductCategory) {
+  return SUBCATEGORY_PAGES.filter((page) => page.parent === category);
+}

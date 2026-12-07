@@ -90,7 +90,7 @@ export default async function BrandLandingPage({ params }: PageProps) {
               <li className="text-stone-dark">{brand.name}</li>
             </ol>
           </nav>
-          <h1 className="font-display text-3xl font-light text-espresso md:text-4xl">{brand.name}</h1>
+          <h1 className="font-display text-3xl font-light text-espresso md:text-4xl">{brand.heading ?? brand.name}</h1>
           <div className="mt-4 max-w-2xl space-y-3">
             {brand.intro.map((paragraph) => (
               <p key={paragraph} className="text-[15px] leading-relaxed text-stone-dark">

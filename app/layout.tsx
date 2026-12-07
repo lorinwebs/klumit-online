@@ -10,6 +10,7 @@ import { SaleProvider } from '@/lib/SaleContext';
 import { hasSaleProducts } from '@/lib/products-server';
 import PostHogAuth from '@/components/PostHogAuth';
 import { GoogleStoreBadge } from '@/components/GoogleCustomerReviews';
+import { CONTACT } from '@/lib/contact';
 import './globals.css';
 
 /* Display serif for headings and the wordmark — Hebrew + Latin in one family.
@@ -145,9 +146,7 @@ const jsonLd = {
         postalCode: '6330447',
         addressCountry: 'IL',
       },
-      sameAs: [
-        'https://www.instagram.com/klumit_bags/',
-      ],
+      sameAs: [CONTACT.instagramUrl, CONTACT.googleMapsUrl],
     },
     {
       '@type': 'WebSite',
@@ -184,6 +183,8 @@ const jsonLd = {
         latitude: 32.0714,
         longitude: 34.7689,
       },
+      hasMap: CONTACT.googleMapsUrl,
+      url: siteUrl,
       parentOrganization: { '@id': `${siteUrl}/#organization` },
       telephone: '+972-54-990-3139',
       email: 'klumitltd@gmail.com',
