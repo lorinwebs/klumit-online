@@ -4,6 +4,7 @@ import { CATEGORY_PAGES, MIN_SUBCATEGORY_PRODUCTS, SUBCATEGORY_PAGES } from '@/l
 import { SITE_URL } from '@/lib/seo';
 import { shopifyClient } from '@/lib/shopify';
 import { fetchCatalogProducts, filterSubcategoryProducts, hasSaleProducts } from '@/lib/products-server';
+import { coverAbsoluteUrl, getArticleCover } from '@/lib/blog-covers';
 
 export const revalidate = 60;
 
@@ -17,6 +18,7 @@ const SITEMAP_PRODUCTS_PAGE = `
         node {
           handle
           updatedAt
+          images(first: 5) { edges { node { url } } }
         }
       }
     }
@@ -28,18 +30,21 @@ const SITEMAP_ARTICLES_QUERY = `
     articles(first: $first, sortKey: PUBLISHED_AT, reverse: true) {
       edges {
         node {
+          id
+          title
           handle
           publishedAt
+          image { url altText }
         }
       }
     }
   }
 `;
 
-async function fetchAllProductHandles(): Promise<
-  Array<{ handle: string; updatedAt: string }>
-> {
-  const all: Array<{ handle: string; updatedAt: string }> = [];
+type SitemapProduct = { handle: string; updatedAt: string; images: { edges: Array<{ node: { url: string } }> } };
+
+async function fetchAllProductHandles(): Promise<SitemapProduct[]> {
+  const all: SitemapProduct[] = [];
   let after: string | null = null;
   let hasNext = true;
 
@@ -48,7 +53,7 @@ async function fetchAllProductHandles(): Promise<
     const data: {
       products: {
         pageInfo: { hasNextPage: boolean; endCursor: string | null };
-        edges: Array<{ node: { handle: string; updatedAt: string } }>;
+        edges: Array<{ node: SitemapProduct }>;
       };
     } = await shopifyClient.request(SITEMAP_PRODUCTS_PAGE, {
       first: 100,
@@ -165,6 +170,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(node.updatedAt),
       changeFrequency: 'weekly' as const,
       priority: 0.8,
+      images: node.images.edges.map((edge) => edge.node.url),
     }));
   } catch (error) {
     console.error('Failed to fetch products for sitemap:', error);
@@ -173,7 +179,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let blogPages: MetadataRoute.Sitemap = [];
   try {
     const data = await shopifyClient.request<{
-      articles: { edges: Array<{ node: { handle: string; publishedAt: string } }> };
+      articles: {
+        edges: Array<{
+          node: { id: string; title: string; handle: string; publishedAt: string; image: { url: string; altText: string | null } | null };
+        }>;
+      };
     }>(SITEMAP_ARTICLES_QUERY, { first: 100 });
 
     blogPages = [
@@ -183,12 +193,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: 'weekly' as const,
         priority: 0.7,
       },
-      ...data.articles.edges.map(({ node }) => ({
-        url: `${BASE_URL}/blog/${node.handle}`,
-        lastModified: new Date(node.publishedAt),
-        changeFrequency: 'monthly' as const,
-        priority: 0.6,
-      })),
+      ...data.articles.edges.map(({ node }) => {
+        const cover = getArticleCover(node);
+        return {
+          url: `${BASE_URL}/blog/${node.handle}`,
+          lastModified: new Date(node.publishedAt),
+          changeFrequency: 'monthly' as const,
+          priority: 0.6,
+          ...(cover && { images: [coverAbsoluteUrl(cover)] }),
+        };
+      }),
     ];
   } catch (error) {
     console.error('Failed to fetch articles for sitemap:', error);

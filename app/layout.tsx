@@ -48,10 +48,10 @@ export const metadata: Metadata = {
     icon: '/favicon.svg',
   },
   title: {
-    default: 'קלומית - תיקים יוקרתיים מאיטליה | Klumit',
+    default: 'קלומית - תיקי עור ותיקים יוקרתיים מאיטליה | Klumit',
     template: '%s | קלומית - Klumit',
   },
-  description: 'יבואן בלעדי בישראל לתיקי RENATO ANGI ו-CARLINO GROUP. קולקציית Renato Angi מעור אמיתי; מותגים נוספים לפי המצוין בכל מוצר. משלוח חינם מעל 500₪.',
+  description: 'יבואן בלעדי בישראל לתיקי RENATO ANGI ו-CARLINO GROUP. תיקי עור, ארנקים וחגורות מאיטליה, באתר ובחנות בתל אביב. משלוח מהיום למחר, חינם מעל 500₪.',
   keywords: [
     'תיקים יוקרתיים',
     'תיקי עור',
@@ -82,13 +82,9 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
-  alternates: {
-    canonical: siteUrl,
-  },
   openGraph: {
     title: 'קלומית - תיקים יוקרתיים מאיטליה',
-    description: 'יבואן בלעדי בישראל לתיקי RENATO ANGI ו-CARLINO GROUP. קולקציית Renato Angi מעור אמיתי; מותגים נוספים לפי המצוין בכל מוצר.',
-    url: siteUrl,
+    description: 'יבואן בלעדי בישראל לתיקי RENATO ANGI ו-CARLINO GROUP. תיקי עור, ארנקים וחגורות מאיטליה, באתר ובחנות בתל אביב.',
     locale: 'he_IL',
     type: 'website',
     siteName: 'Klumit - קלומית',
@@ -153,7 +149,7 @@ const jsonLd = {
       '@id': `${siteUrl}/#website`,
       url: siteUrl,
       name: 'קלומית - Klumit',
-      description: 'יבואן בלעדי בישראל לתיקים יוקרתיים מאיטליה - Renato Angi Venezia, Carlino Group. קולקציית Renato Angi מעור אמיתי; מותגים נוספים לפי המצוין בכל מוצר. מאז 1983.',
+      description: 'יבואן בלעדי בישראל לתיקים יוקרתיים מאיטליה - Renato Angi Venezia, Carlino Group. רוב הדגמים של Renato Angi עשויים מעור איטלקי אמיתי. מאז 1983.',
       publisher: { '@id': `${siteUrl}/#organization` },
       inLanguage: 'he-IL',
       potentialAction: {
@@ -167,7 +163,7 @@ const jsonLd = {
       '@id': `${siteUrl}/#store`,
       name: 'קלומית - תיקי עור איטלקיים',
       image: `${siteUrl}/hero-venice.jpg`,
-      description: 'חנות תיקים יוקרתיים מאיטליה. יבואן בלעדי של Renato Angi Venezia ו-Carlino Group מאז 1983. קולקציית Renato Angi מעור אמיתי; מותגים נוספים לפי המצוין בכל מוצר.',
+      description: 'חנות תיקים יוקרתיים מאיטליה. יבואן בלעדי של Renato Angi Venezia ו-Carlino Group מאז 1983. רוב הדגמים של Renato Angi עשויים מעור איטלקי אמיתי.',
       priceRange: '₪₪₪',
       currenciesAccepted: 'ILS',
       paymentAccepted: 'Cash, Credit Card, Bit, Apple Pay, Google Pay',

@@ -10,6 +10,19 @@ type KClubField = 'firstName' | 'lastName' | 'email' | 'phone';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// The landing pages are written in Hebrew, so their links show only on the Hebrew site
+const CATEGORY_LINKS = [
+  { href: '/bags/shoulder-bags', label: 'תיקי כתף' },
+  { href: '/bags/handbags', label: 'תיקי יד' },
+  { href: '/bags/crossbody-bags', label: 'תיקי צד' },
+  { href: '/bags/backpacks', label: 'תיקי גב' },
+  { href: '/bags/evening-bags', label: 'תיקי ערב' },
+  { href: '/bags/leather-bags-for-women', label: 'תיקי עור לנשים' },
+  { href: '/men', label: 'תיקים וארנקים לגבר' },
+  { href: '/brands/renato-angi', label: 'Renato Angi' },
+  { href: '/brands/mario-valentino', label: 'תיקי ולנטינו' },
+];
+
 function isValidPhone(value: string) {
   const digits = value.replace(/\D/g, '');
   return /^[\d\s()+-]+$/.test(value) && digits.length >= 9 && digits.length <= 15;
@@ -373,7 +386,21 @@ export default function Footer() {
           </div>
         </div>
 
-        <p className="mt-12 border-t border-sand pt-6 text-center text-[13px] text-stone md:mt-16">
+        {isHe && (
+          <nav aria-label="קטגוריות" className="mt-12 md:mt-14">
+            <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2.5 md:justify-start">
+              {CATEGORY_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className={link}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+
+        <p className="mt-10 border-t border-sand pt-6 text-center text-[13px] text-stone md:mt-12">
           &copy; {new Date().getFullYear()} {t('footer.copyright')}{' '}
           <span dir="ltr" className="font-display uppercase tracking-[0.15em] text-espresso">
             KLUMIT

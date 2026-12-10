@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'מקיף ח׳ - בדיקת זמינות לאירוע',
   description: 'בדיקת זמינות תאריכים למפגש איחוד מחזור 2007 של מקיף ח׳.',
+  robots: { index: false, follow: false },
   openGraph: {
     title: 'מקיף ח׳ - בדיקת זמינות לאירוע',
     description: 'בדיקת זמינות תאריכים למפגש איחוד מחזור 2007 של מקיף ח׳.',

@@ -191,7 +191,10 @@ export function generateArticleJsonLd(article: {
   imageUrl?: string | null;
   publishedAt: string;
   authorName?: string | null;
+  tags?: string[];
 }) {
+  // Articles signed by the store itself are written by the organization, not a person
+  const byStore = !article.authorName || /קלומית|klumit/i.test(article.authorName);
   return {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
@@ -199,11 +202,34 @@ export function generateArticleJsonLd(article: {
     ...(article.excerpt && { description: article.excerpt }),
     ...(article.imageUrl && { image: [article.imageUrl] }),
     datePublished: article.publishedAt,
-    author: article.authorName ? { '@type': 'Person', name: article.authorName } : ORGANIZATION,
+    author: byStore ? ORGANIZATION : { '@type': 'Person', name: article.authorName },
     publisher: ORGANIZATION,
+    ...(article.tags?.length && { keywords: article.tags.join(', ') }),
+    isPartOf: { '@id': BLOG_ID },
     mainEntityOfPage: article.url,
     url: article.url,
     inLanguage: 'he-IL',
+  };
+}
+
+const BLOG_ID = `${SITE_URL}/blog#blog`;
+
+export function generateBlogJsonLd(articles: Array<{ title: string; handle: string; publishedAt: string }>) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    '@id': BLOG_ID,
+    name: 'המגזין של קלומית',
+    description: 'מדריכים על תיקי עור, ארנקים וחגורות: איך בוחרים, איך מזהים עור אמיתי ואיך שומרים עליו.',
+    url: `${SITE_URL}/blog`,
+    inLanguage: 'he-IL',
+    publisher: ORGANIZATION,
+    blogPost: articles.map((article) => ({
+      '@type': 'BlogPosting',
+      headline: article.title,
+      url: `${SITE_URL}/blog/${article.handle}`,
+      datePublished: article.publishedAt,
+    })),
   };
 }
 

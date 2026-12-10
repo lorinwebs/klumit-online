@@ -3,17 +3,29 @@ import Link from 'next/link';
 import Image from 'next/image';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import JsonLd from '@/components/seo/JsonLd';
 import { shopifyClient, ARTICLES_QUERY } from '@/lib/shopify';
 import { getArticleCover } from '@/lib/blog-covers';
+import { generateBlogJsonLd } from '@/lib/seo';
 
 // Must be a numeric literal for Next.js segment config static analysis
 export const revalidate = 60;
 
+const BLOG_TITLE = 'המגזין של קלומית: מדריכים לתיקי עור, ארנקים וחגורות';
+const BLOG_DESCRIPTION =
+  'מדריכים של קלומית: איך מזהים תיק עור אמיתי ואיך מטפלים בו, איזה תיק לבחור לעבודה, לערב או לגבר, ורעיונות למתנה לפי תקציב.';
+
 export const metadata: Metadata = {
-  title: { absolute: 'המגזין | KLUMIT - טיפים, השראה ועולם העור האיטלקי' },
-  description: 'מגזין KLUMIT - מאמרים על תיקי עור, טיפים לטיפוח עור, טרנדים באופנה איטלקית, ועוד. הישארו מעודכנים עם החדשות האחרונות.',
+  title: { absolute: BLOG_TITLE },
+  description: BLOG_DESCRIPTION,
   alternates: {
     canonical: 'https://www.klumit-online.co.il/blog',
+  },
+  openGraph: {
+    title: BLOG_TITLE,
+    description: BLOG_DESCRIPTION,
+    url: 'https://www.klumit-online.co.il/blog',
+    type: 'website',
   },
 };
 
@@ -49,6 +61,7 @@ export default async function BlogPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-cream">
+      {articles.length > 0 && <JsonLd data={generateBlogJsonLd(articles)} />}
       <Header />
       <main className="flex-grow max-w-[1200px] mx-auto px-4 pt-12 pb-4 md:pt-20 md:pb-12 w-full">
         <div className="text-center mb-12 md:mb-16">

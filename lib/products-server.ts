@@ -100,15 +100,17 @@ export async function fetchCatalogProducts(
 }
 
 /** The products a sub-category page lists, chosen by the Shopify tags in its definition. */
+export function matchesSubcategory(product: Parameters<typeof matchesCatalogCategory>[0], page: SubcategoryPage) {
+  const tags = new Set((product.tags ?? []).map((tag) => tag.toLowerCase()));
+  return (
+    page.categories.some((category) => matchesCatalogCategory(product, category)) &&
+    page.tags.every((tag) => tags.has(tag)) &&
+    !(page.excludeTags ?? []).some((tag) => tags.has(tag))
+  );
+}
+
 export function filterSubcategoryProducts(products: CatalogProduct[], page: SubcategoryPage) {
-  return products.filter((product) => {
-    const tags = new Set(product.tags.map((tag) => tag.toLowerCase()));
-    return (
-      page.categories.some((category) => matchesCatalogCategory(product, category)) &&
-      page.tags.every((tag) => tags.has(tag)) &&
-      !(page.excludeTags ?? []).some((tag) => tags.has(tag))
-    );
-  });
+  return products.filter((product) => matchesSubcategory(product, page));
 }
 
 export async function fetchSubcategoryProducts(page: SubcategoryPage): Promise<CatalogProduct[]> {

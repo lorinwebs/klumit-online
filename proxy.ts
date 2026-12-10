@@ -7,8 +7,21 @@ const CATEGORY_PATHS: Record<string, string> = {
   wallets: '/wallets',
 };
 
+const VERCEL_HOST = 'klumit-online.vercel.app';
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Pages on the vercel.app address move to the real domain. /api and /auth stay: webhooks, the
+  // reminders cron and login links call this address directly.
+  if (
+    request.headers.get('host') === VERCEL_HOST &&
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    !pathname.startsWith('/api/') &&
+    !pathname.startsWith('/auth/')
+  ) {
+    return NextResponse.redirect(`https://www.klumit-online.co.il${pathname}${request.nextUrl.search}`, 308);
+  }
 
   // הסר /en מהתחלת ה-URL אם הוא קיים
   if (pathname.startsWith('/en')) {

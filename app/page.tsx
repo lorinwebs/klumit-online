@@ -22,10 +22,10 @@ const HomeCategoryGrid = dynamic(() => import('@/components/home/HomeCategoryGri
 
 export const metadata: Metadata = {
   title: {
-    absolute: 'תיקים יוקרתיים מאיטליה | קלומית - Klumit',
+    absolute: 'תיקי עור ותיקים יוקרתיים מאיטליה | קלומית - Klumit',
   },
   description:
-    'קלומית - יבואן בלעדי בישראל לתיקי RENATO ANGI ו-CARLINO GROUP. קולקציית Renato Angi מעור אמיתי; מותגים נוספים לפי המצוין בכל מוצר. משלוח חינם מעל 500₪.',
+    'קלומית - יבואן בלעדי בישראל לתיקי RENATO ANGI ו-CARLINO GROUP. תיקי עור, ארנקים וחגורות מאיטליה, באתר ובחנות בתל אביב. משלוח מהיום למחר, חינם מעל 500₪.',
   alternates: {
     canonical: 'https://www.klumit-online.co.il',
   },

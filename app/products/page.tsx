@@ -15,13 +15,13 @@ const TAB_META: Record<
   all: {
     title: 'קטלוג מוצרים | קלומית - Klumit',
     description:
-      'כל הקולקציה של קלומית — תיקים, חגורות וארנקים מאיטליה. Renato Angi מעור אמיתי; מותגים נוספים לפי המצוין בכל מוצר.',
+      'כל הקולקציה של קלומית — תיקים, חגורות וארנקים מאיטליה. רוב הדגמים של Renato Angi עשויים מעור איטלקי אמיתי.',
     canonical: 'https://www.klumit-online.co.il/products',
   },
   // Filtered views (?tab=bags&vendor=…) stay here; the plain category lives at its own URL
   bags: {
     title: 'תיקים | קלומית - Klumit',
-    description: 'תיקים יוקרתיים מאיטליה — קולקציית Renato Angi מעור אמיתי ומותגים נוספים.',
+    description: 'תיקים יוקרתיים מאיטליה — רוב הדגמים של Renato Angi מעור איטלקי אמיתי, ומותגים נוספים.',
     canonical: 'https://www.klumit-online.co.il/bags',
   },
   belts: {

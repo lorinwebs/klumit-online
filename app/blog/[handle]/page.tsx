@@ -5,9 +5,10 @@ import Image from 'next/image';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import JsonLd from '@/components/seo/JsonLd';
-import { SITE_URL, generateArticleJsonLd, generateBreadcrumbJsonLd } from '@/lib/seo';
-import { shopifyClient, ARTICLES_QUERY } from '@/lib/shopify';
+import { SITE_URL, generateArticleJsonLd, generateBreadcrumbJsonLd, generateFaqJsonLd } from '@/lib/seo';
+import { shopifyClient } from '@/lib/shopify';
 import { getArticleCover, coverAbsoluteUrl } from '@/lib/blog-covers';
+import { extractArticleFaq } from '@/lib/article-faq';
 
 // Must be a numeric literal for Next.js segment config static analysis
 export const revalidate = 60;
@@ -19,10 +20,14 @@ interface Article {
   contentHtml: string;
   excerpt: string | null;
   publishedAt: string;
+  tags: string[];
   image: { url: string; altText: string | null } | null;
   authorV2: { name: string } | null;
   blog: { handle: string; title: string };
 }
+
+// Too broad to say two articles are about the same thing
+const GENERIC_TAGS = new Set(['מדריך']);
 
 interface PageProps {
   params: Promise<{ handle: string }>;
@@ -39,6 +44,7 @@ const ALL_ARTICLES_WITH_CONTENT_QUERY = `
           contentHtml
           excerpt
           publishedAt
+          tags
           image {
             url
             altText
@@ -56,25 +62,33 @@ const ALL_ARTICLES_WITH_CONTENT_QUERY = `
   }
 `;
 
-async function getArticle(rawHandle: string): Promise<Article | null> {
-  const handle = decodeURIComponent(rawHandle);
-
-  // Fetch all articles with content and match by handle
+async function getAllArticles(): Promise<Article[]> {
   try {
     const data = await shopifyClient.request<{
       articles: { edges: Array<{ node: Article }> };
     }>(ALL_ARTICLES_WITH_CONTENT_QUERY, { first: 50 });
-
-    const match = data.articles.edges.find((e) => {
-      const articleHandle = decodeURIComponent(e.node.handle);
-      return articleHandle === handle || e.node.handle === rawHandle;
-    });
-
-    return match?.node ?? null;
+    return data.articles.edges.map((e) => e.node);
   } catch (error) {
     console.error('Failed to fetch articles:', error);
-    return null;
+    return [];
   }
+}
+
+async function getArticle(rawHandle: string): Promise<Article | null> {
+  const handle = decodeURIComponent(rawHandle);
+  const articles = await getAllArticles();
+  return articles.find((a) => decodeURIComponent(a.handle) === handle || a.handle === rawHandle) ?? null;
+}
+
+/** Articles sharing the most tags first; ties and untagged articles go newest first. */
+function relatedArticles(article: Article, articles: Article[], count: number): Article[] {
+  const topics = new Set(article.tags.filter((t) => !GENERIC_TAGS.has(t)));
+  return articles
+    .filter((a) => a.id !== article.id)
+    .map((a, index) => ({ a, index, shared: a.tags.filter((t) => topics.has(t)).length }))
+    .sort((x, y) => y.shared - x.shared || x.index - y.index)
+    .slice(0, count)
+    .map(({ a }) => a);
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -106,24 +120,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function BlogPostPage({ params }: PageProps) {
   const { handle } = await params;
-  const article = await getArticle(handle);
+  const rawHandle = decodeURIComponent(handle);
+  const articles = await getAllArticles();
+  const article = articles.find((a) => decodeURIComponent(a.handle) === rawHandle || a.handle === handle);
 
   if (!article) {
     notFound();
   }
 
-  let moreArticles: Array<{ id: string; title: string; handle: string; image: { url: string; altText: string | null } | null }> = [];
-  try {
-    const data = await shopifyClient.request<{
-      articles: { edges: Array<{ node: typeof moreArticles[0] }> };
-    }>(ARTICLES_QUERY, { first: 4 });
-    moreArticles = data.articles.edges
-      .map((e) => e.node)
-      .filter((a) => a.id !== article.id)
-      .slice(0, 3);
-  } catch {
-    // continue without related articles
-  }
+  const moreArticles = relatedArticles(article, articles, 3);
+  const faq = extractArticleFaq(article.contentHtml);
 
   const articleUrl = `${SITE_URL}/blog/${handle}`;
   const cover = getArticleCover(article);
@@ -138,8 +144,10 @@ export default async function BlogPostPage({ params }: PageProps) {
           imageUrl: cover ? coverAbsoluteUrl(cover) : undefined,
           publishedAt: article.publishedAt,
           authorName: article.authorV2?.name,
+          tags: article.tags,
         })}
       />
+      {faq.length > 0 && <JsonLd data={generateFaqJsonLd(faq)} />}
       <JsonLd
         data={generateBreadcrumbJsonLd([
           { name: 'בית', url: SITE_URL },

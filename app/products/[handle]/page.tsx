@@ -5,11 +5,14 @@ import Footer from '@/components/Footer';
 import { shopifyClient, PRODUCT_QUERY, PRODUCTS_QUERY } from '@/lib/shopify';
 import ProductClient from './ProductClient';
 import JsonLd from '@/components/seo/JsonLd';
-import { CATEGORY_PAGES } from '@/lib/category-pages';
+import ProductBrowseLinks from '@/components/seo/ProductBrowseLinks';
+import { CATEGORY_PAGES, SUBCATEGORY_PAGES, type SubcategoryPage } from '@/lib/category-pages';
+import { brandPageForVendor, brandPath } from '@/lib/brand-pages';
 import { SITE_URL, generateProductJsonLd, generateBreadcrumbJsonLd } from '@/lib/seo';
 import { isProductSoldOut } from '@/lib/product-availability';
 import { isDevOnlyProductHidden } from '@/lib/dev-only-products';
 import { matchesCatalogCategory } from '@/lib/product-search';
+import { matchesSubcategory } from '@/lib/products-server';
 
 interface Product {
   id: string;
@@ -63,6 +66,36 @@ interface PageProps {
   params: Promise<{
     handle: string;
   }>;
+}
+
+const tagsWith = (product: Product, prefix: string) => (product.tags ?? []).filter((tag) => tag.startsWith(prefix));
+
+/** Same kind of item first (category, then bag type), then the same brand and material; never the other gender's. */
+function rankRelated(product: Product, candidates: Product[]): Product[] {
+  const category = Object.values(CATEGORY_PAGES).find((page) => matchesCatalogCategory(product, page.category))?.category;
+  const types = new Set(tagsWith(product, 'type:'));
+  const materials = new Set(tagsWith(product, 'material:'));
+  const gender = tagsWith(product, 'gender:')[0];
+  const score = (p: Product) => {
+    const otherGender = tagsWith(p, 'gender:')[0];
+    return (
+      (category && matchesCatalogCategory(p, category) ? 8 : 0) +
+      tagsWith(p, 'type:').filter((tag) => types.has(tag)).length * 4 +
+      (p.vendor && p.vendor === product.vendor ? 2 : 0) +
+      tagsWith(p, 'material:').filter((tag) => materials.has(tag)).length -
+      (gender && otherGender && gender !== otherGender ? 10 : 0)
+    );
+  };
+  return candidates
+    .map((p, index) => ({ p, index, score: score(p) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map(({ p }) => p);
+}
+
+/** The bag-type page the product's own name points to ("תיק כתף…" → תיקי כתף), else the first that lists it */
+function primarySubcategory(title: string, pages: SubcategoryPage[]) {
+  const typed = pages.filter((page) => page.parent);
+  return typed.find((page) => title.includes(page.name.replace(/^תיקי /, 'תיק '))) ?? typed[0];
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -143,8 +176,9 @@ export default async function ProductPage({ params }: PageProps) {
       });
       const allProducts = productsData.products.edges.map((edge) => edge.node);
       // Exclude current product and anything sold out
-      relatedProducts = allProducts.filter(
-        (p) => p.id !== productData.product.id && !isProductSoldOut(p)
+      relatedProducts = rankRelated(
+        productData.product,
+        allProducts.filter((p) => p.id !== productData.product.id && !isProductSoldOut(p))
       );
     } catch (error) {
       // Continue without related products
@@ -169,13 +203,22 @@ export default async function ProductPage({ params }: PageProps) {
     const categoryPage = Object.values(CATEGORY_PAGES).find((page) =>
       matchesCatalogCategory(product, page.category)
     );
+    const subcategories = SUBCATEGORY_PAGES.filter((page) => matchesSubcategory(product, page));
+    const subcategory = primarySubcategory(product.title, subcategories);
+    const brandPage = brandPageForVendor(product.vendor);
     const breadcrumbJsonLd = generateBreadcrumbJsonLd([
       { name: 'בית', url: SITE_URL },
       categoryPage
         ? { name: categoryPage.name, url: `${SITE_URL}${categoryPage.path}` }
         : { name: 'מוצרים', url: `${SITE_URL}/products` },
+      ...(subcategory ? [{ name: subcategory.name, url: `${SITE_URL}${subcategory.path}` }] : []),
       { name: product.title, url: `${SITE_URL}/products/${handle}` },
     ]);
+    const browseLinks = [
+      ...subcategories.map((page) => ({ href: page.path, label: page.heading })),
+      ...(categoryPage ? [{ href: categoryPage.path, label: categoryPage.heading }] : []),
+      ...(brandPage ? [{ href: brandPath(brandPage), label: brandPage.heading ?? brandPage.name }] : []),
+    ];
 
     return (
       <div className="min-h-screen flex flex-col bg-cream overflow-x-clip">
@@ -183,6 +226,7 @@ export default async function ProductPage({ params }: PageProps) {
         <JsonLd data={breadcrumbJsonLd} />
         <Header />
         <ProductClient product={product} relatedProducts={relatedProducts} />
+        <ProductBrowseLinks links={browseLinks} />
         <Footer />
       </div>
     );
