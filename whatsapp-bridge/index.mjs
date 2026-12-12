@@ -83,6 +83,13 @@ let pairingRequestedForSession = false;
 let status = 'starting';
 let activeSock = null;
 let liveSock = null; // socket while connecting (needed for requestPairingCode before "open")
+let resolvedForwardJid = FORWARD_JID;
+/** Last inbound/forward breadcrumb for / health checks (no message bodies). */
+let lastEvent = null;
+
+function noteEvent(type, detail = {}) {
+  lastEvent = { type, at: new Date().toISOString(), ...detail };
+}
 
 const PAIRING_TTL_MS = 45_000;
 
@@ -233,6 +240,21 @@ async function handleManagerCommand(sock, managerChat, targetChat, text) {
 // Handler: save to DB, then forward
 // ---------------------------------------------------------------------------
 
+async function resolveForwardJid(sock) {
+  try {
+    const results = await sock.onWhatsApp(FORWARD_PHONE);
+    const hit = Array.isArray(results) ? results.find((r) => r?.exists && r?.jid) : null;
+    if (hit?.jid) {
+      resolvedForwardJid = hit.jid;
+      return hit.jid;
+    }
+  } catch (e) {
+    console.warn('onWhatsApp(FORWARD_TO) failed', e?.message || e);
+  }
+  resolvedForwardJid = FORWARD_JID;
+  return FORWARD_JID;
+}
+
 async function handleMessage(sock, msg, upsertType) {
   const key = msg.key;
   if (!key?.id || !key.remoteJid) return;
@@ -240,7 +262,10 @@ async function handleMessage(sock, msg, upsertType) {
 
   const rawMessage = unwrap(msg.message);
   const parsed = parse(rawMessage);
-  if (!parsed) return;
+  if (!parsed) {
+    noteEvent('ignored_unparsed', { upsertType, chat: key.remoteJid?.slice?.(0, 24) });
+    return;
+  }
 
   const quotedId = rawMessage?.extendedTextMessage?.contextInfo?.stanzaId || null;
 
@@ -252,9 +277,22 @@ async function handleMessage(sock, msg, upsertType) {
     : isGroup
       ? [key.participantAlt, key.participantPn, key.participant]
       : [key.remoteJidAlt, key.senderPn, chatJid];
-  const senderJid = jidCandidates.find((jid) => jid?.endsWith('@s.whatsapp.net')) || jidCandidates.at(-1);
-  const senderPhone = phoneOf(senderJid);
+  // Prefer phone JIDs; fall back to LID (@lid) which WhatsApp uses more now
+  const senderJid =
+    jidCandidates.find((jid) => jid?.endsWith('@s.whatsapp.net')) ||
+    jidCandidates.find((jid) => jid?.endsWith('@lid')) ||
+    jidCandidates.at(-1);
+  const senderPhone = phoneOf(senderJid) || phoneOf(key.remoteJidAlt) || phoneOf(key.senderPn) || null;
   const senderName = msg.pushName || null;
+
+  noteEvent('inbound', {
+    upsertType,
+    fromMe,
+    isGroup,
+    chat: String(chatJid).slice(0, 32),
+    senderPhone: senderPhone || null,
+    type: parsed.type,
+  });
 
   const { data: inserted, error } = await supabase
     .from(TABLE)
@@ -274,12 +312,34 @@ async function handleMessage(sock, msg, upsertType) {
       },
       { onConflict: 'wa_message_id', ignoreDuplicates: true }
     )
-    .select('id');
+    .select('id, forwarded_at, forward_error');
 
-  if (error) throw new Error(`DB insert failed: ${error.message}`);
-  if (!inserted?.length) return; // already stored (reconnect / history replay) → never process twice
+  if (error) {
+    noteEvent('db_error', { message: error.message.slice(0, 160) });
+    throw new Error(`DB insert failed: ${error.message}`);
+  }
 
-  const rowId = inserted[0].id;
+  let rowId = inserted?.[0]?.id;
+  let alreadyForwarded = !!inserted?.[0]?.forwarded_at;
+
+  // Duplicate message id: still retry forward if the first attempt never succeeded
+  if (!inserted?.length) {
+    const { data: existing, error: existingError } = await supabase
+      .from(TABLE)
+      .select('id, forwarded_at, forward_error')
+      .eq('wa_message_id', key.id)
+      .maybeSingle();
+    if (existingError) throw new Error(`DB lookup failed: ${existingError.message}`);
+    if (!existing?.id || existing.forwarded_at) {
+      noteEvent('duplicate_skip', { waId: key.id.slice(0, 12), hasForward: !!existing?.forwarded_at });
+      return;
+    }
+    rowId = existing.id;
+    alreadyForwarded = false;
+    noteEvent('duplicate_retry_forward', { waId: key.id.slice(0, 12), prevError: existing.forward_error?.slice?.(0, 80) });
+  }
+
+  if (alreadyForwarded) return;
 
   // Media: download once, keep in Storage, reuse for the forward
   let buffer = null;
@@ -298,14 +358,33 @@ async function handleMessage(sock, msg, upsertType) {
     }
   }
 
-  // Live incoming messages only
-  if (upsertType !== 'notify' || fromMe) return;
+  // Live incoming messages only (skip history dumps / echoes from us)
+  if (fromMe) {
+    noteEvent('skip_from_me', { upsertType });
+    return;
+  }
+  if (upsertType !== 'notify' && upsertType !== 'append') {
+    noteEvent('skip_upsert_type', { upsertType });
+    return;
+  }
+  // History replay often uses append — only forward append if the message is fresh
+  if (upsertType === 'append') {
+    const ts = Number(String(msg.messageTimestamp)) * 1000;
+    if (!Number.isFinite(ts) || Date.now() - ts > 3 * 60_000) {
+      noteEvent('skip_old_append', { ageSec: Number.isFinite(ts) ? Math.round((Date.now() - ts) / 1000) : null });
+      return;
+    }
+  }
 
   // Messages from the manager himself → commands, never forwarded back to him
   const targetChat = isGroup ? null : await findForwardedChat(quotedId);
-  const isManager = !isGroup && (senderPhone === FORWARD_PHONE || managerJids.has(chatJid) || targetChat !== null);
+  const senderIsForwardTarget = senderPhone === FORWARD_PHONE;
+  const isManager =
+    !isGroup && (senderIsForwardTarget || managerJids.has(chatJid) || managerJids.has(senderJid) || targetChat !== null);
   if (isManager) {
     await rememberManagerJid(chatJid);
+    if (senderJid) await rememberManagerJid(senderJid);
+    noteEvent('manager_message', { senderPhone });
     if (parsed.text) {
       try {
         await handleManagerCommand(sock, chatJid, targetChat, parsed.text);
@@ -319,6 +398,7 @@ async function handleMessage(sock, msg, upsertType) {
   // Customer message → forward to manager, remember which forwarded message maps to this chat
   const forwardIds = [];
   try {
+    const toJid = await resolveForwardJid(sock);
     const label = TYPE_LABEL[parsed.type];
     const header = [
       isGroup ? '📩 הודעה חדשה בקבוצה (וואטסאפ עסקי)' : '📩 הודעה חדשה בוואטסאפ העסקי',
@@ -331,26 +411,33 @@ async function handleMessage(sock, msg, upsertType) {
       .filter((line) => line !== undefined && line !== null && line !== '')
       .join('\n');
 
-    const sentHeader = await sock.sendMessage(FORWARD_JID, { text: header });
+    const sentHeader = await sock.sendMessage(toJid, { text: header });
     if (sentHeader?.key?.id) forwardIds.push(sentHeader.key.id);
 
     if (buffer && parsed.media) {
       const { kind, mime, fileName, ptt } = parsed.media;
       let sentMedia;
-      if (kind === 'image') sentMedia = await sock.sendMessage(FORWARD_JID, { image: buffer });
-      else if (kind === 'video') sentMedia = await sock.sendMessage(FORWARD_JID, { video: buffer });
-      else if (kind === 'audio') sentMedia = await sock.sendMessage(FORWARD_JID, { audio: buffer, mimetype: mime, ptt });
-      else if (kind === 'sticker') sentMedia = await sock.sendMessage(FORWARD_JID, { sticker: buffer });
-      else sentMedia = await sock.sendMessage(FORWARD_JID, { document: buffer, mimetype: mime, fileName });
+      if (kind === 'image') sentMedia = await sock.sendMessage(toJid, { image: buffer });
+      else if (kind === 'video') sentMedia = await sock.sendMessage(toJid, { video: buffer });
+      else if (kind === 'audio') sentMedia = await sock.sendMessage(toJid, { audio: buffer, mimetype: mime, ptt });
+      else if (kind === 'sticker') sentMedia = await sock.sendMessage(toJid, { sticker: buffer });
+      else sentMedia = await sock.sendMessage(toJid, { document: buffer, mimetype: mime, fileName });
       if (sentMedia?.key?.id) forwardIds.push(sentMedia.key.id);
     }
 
     await supabase
       .from(TABLE)
-      .update({ forwarded_at: new Date().toISOString(), forward_message_ids: forwardIds })
+      .update({
+        forwarded_at: new Date().toISOString(),
+        forward_message_ids: forwardIds,
+        forward_error: null,
+      })
       .eq('id', rowId);
+    noteEvent('forwarded', { to: toJid, waId: key.id.slice(0, 12) });
+    console.log('forwarded', key.id, '→', toJid);
   } catch (e) {
     console.error('forward failed', key.id, e?.message || e);
+    noteEvent('forward_failed', { message: String(e?.message || e).slice(0, 160) });
     await supabase
       .from(TABLE)
       .update({ forward_error: String(e?.message || e).slice(0, 500), forward_message_ids: forwardIds })
@@ -400,6 +487,9 @@ async function start() {
       clearPairingState();
       status = 'connected';
       console.log('WhatsApp connected as', sock.user?.id);
+      resolveForwardJid(sock)
+        .then((jid) => console.log('forward target resolved', jid))
+        .catch((e) => console.warn('forward resolve failed', e?.message || e));
     }
     if (connection === 'close') {
       if (activeSock === sock) activeSock = null;
@@ -452,10 +542,13 @@ http
       try {
         const { text } = await readJson(req);
         if (typeof text !== 'string' || !text.trim()) return json(400, { ok: false, reason: 'missing_text' });
-        await activeSock.sendMessage(FORWARD_JID, { text: text.slice(0, 4000) });
-        return json(200, { ok: true });
+        const toJid = await resolveForwardJid(activeSock);
+        await activeSock.sendMessage(toJid, { text: text.slice(0, 4000) });
+        noteEvent('notify_sent', { to: toJid });
+        return json(200, { ok: true, to: toJid });
       } catch (e) {
         console.error('notify failed', e?.message || e);
+        noteEvent('notify_failed', { message: String(e?.message || e).slice(0, 160) });
         return json(500, { ok: false, reason: 'send_failed' });
       }
     }
@@ -560,8 +653,35 @@ http
       return;
     }
 
+    // Recent DB rows + forward errors (admin): GET /recent?key=ADMIN_KEY
+    if (url.pathname === '/recent') {
+      if (url.searchParams.get('key') !== ADMIN_KEY) {
+        res.writeHead(401).end('unauthorized');
+        return;
+      }
+      const { data, error } = await supabase
+        .from(TABLE)
+        .select(
+          'id, wa_message_id, chat_jid, from_me, sender_phone, sender_name, message_type, body, forwarded_at, forward_error, wa_timestamp, created_at'
+        )
+        .order('created_at', { ascending: false })
+        .limit(20);
+      res.writeHead(error ? 500 : 200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(error ? { ok: false, error: error.message } : { ok: true, forwardTo: FORWARD_PHONE, resolvedForwardJid, rows: data }));
+      return;
+    }
+
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, status, hasPairingCode: !!pairingCode }));
+    res.end(
+      JSON.stringify({
+        ok: true,
+        status,
+        hasPairingCode: !!pairingCode,
+        forwardTo: FORWARD_PHONE,
+        resolvedForwardJid,
+        lastEvent,
+      })
+    );
   })
   .listen(Number(PORT), () => console.log(`bridge listening on :${PORT}`));
 
