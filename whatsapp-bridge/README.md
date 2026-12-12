@@ -23,8 +23,10 @@ Set these on the Railway service. Do not commit values.
 | `COUPON_CAMPAIGN_MAX_ISSUED` | no | Cap on personal coupons for one campaign. Unset = unlimited. `10` = first 10 |
 | `COUPON_CAMPAIGN_ID` | no | Counter id for that cap (default `default`). Change it to start a fresh count |
 | `SHOPIFY_ADMIN_API_VERSION` | no | Admin API version for coupons (default `2026-10`) |
-| `FASHIONAI_WEBHOOK_URL` | for FashionAI | Absolute URL the bridge POSTs when Mor sends a fashion command. Both this and the secret must be set |
-| `FASHIONAI_WEBHOOK_SECRET` | for FashionAI | Bearer token for that POST. Never written to logs |
+| `FASHIONAI_WEBHOOK_URL` | with its secret | `POST` target when Mor's own message starts with `פאשן`, `fashion`, or `dmi`. Sent once |
+| `FASHIONAI_WEBHOOK_SECRET` | with its URL | Bearer token for that `POST`. Never written to logs. If either variable is missing, FashionAI is not called |
+| `KLUMIT_BOT_WEBHOOK_URL` | with its secret | `POST` target for Mor's other messages (approvals and instructions) |
+| `KLUMIT_BOT_WEBHOOK_SECRET` | with its URL | Bearer token for that `POST`. If either variable is missing, the Klumit bot is not called |
 
 The process exits on startup if `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `ADMIN_KEY` is missing. `POST /admin/notify` itself returns **503** if the bearer it would check is empty, and **401** if the header does not match. Comparison is constant-time.
 
@@ -60,6 +62,31 @@ curl -sS -X POST "$WHATSAPP_BRIDGE_URL/admin/notify" \
   -d "{\"message\":\"הסטורי פורסם\",\"to\":\"$FORWARD_TO\"}"
 ```
 
+## Mor's messages (`@FashionAI` and the Klumit bot)
+
+Inbound messages from Mor are saved first, then routed once. Mor is `from_me` false and matches the manager check: sender phone is `FORWARD_TO` (default `972542600177`), the chat or sender JID is his LID `190065372352624@lid` (a device suffix such as `:4` still matches) or another manager JID learned in `auth/manager-jids.json`, or the message quotes a message this bridge forwarded to him.
+
+1. Starts with `תגיב` (leading whitespace ignored) — existing customer-reply command. Nothing is posted to either webhook.
+2. Starts with `פאשן`, `fashion`, or `dmi` (case-insensitive, leading whitespace ignored) — `POST` to `FASHIONAI_WEBHOOK_URL` with `Authorization: Bearer ${FASHIONAI_WEBHOOK_SECRET}`.
+3. Any other message from Mor, such as `מאושר אבל לא בשבת` — `POST` to `KLUMIT_BOT_WEBHOOK_URL` with `Authorization: Bearer ${KLUMIT_BOT_WEBHOOK_SECRET}`.
+
+Customer messages, group chats, and echoes from the linked phone (`from_me` true) are never posted. Each target is skipped unless both its URL and secret are set. The request times out after 10 seconds. A failed call is logged without the secret and does not undo the Supabase row or stop the bridge.
+
+```json
+{
+  "event": "mor_whatsapp_message",
+  "target": "klumit",
+  "messageId": "wamid...",
+  "chatJid": "972542600177@s.whatsapp.net",
+  "senderPhone": "972542600177",
+  "senderName": "Mor Hayat",
+  "body": "מאושר אבל לא בשבת",
+  "timestamp": "2026-12-12T10:00:00.000Z"
+}
+```
+
+`target` is `fashionai` or `klumit`. `timestamp` is the WhatsApp message time as ISO-8601.
+
 ## Personal coupons
 
 A customer gets a code only after they ask for a discount, coupon, promo, or a better price (Hebrew or English). Other messages, including product questions, are only forwarded.
@@ -69,40 +96,6 @@ The code looks like `לורין-קלומית-30`: the contact's first name, then
 The customer reply is from צוות קלומית, says `תקף לשבוע`, and includes the exact expiry. It never uses the word בוט. Mor's WhatsApp gets a separate note that starts with `גרוק בוט:`. When `COUPON_CAMPAIGN_MAX_ISSUED` is set, that note includes the running count (`3/10`). After the cap, new customers get a short polite reply and no code. The same customer asking again within 7 days is reminded of the code they already have.
 
 Issued codes are stored in Supabase table `klumit_whatsapp_coupons` (migration `supabase/migrations/create_klumit_whatsapp_coupons.sql`). Apply that migration before relying on the 7-day reminder across restarts.
-
-## FashionAI webhook
-
-When Mor sends a message whose text starts with `פאשן`, `fashion`, or `dmi`, the bridge POSTs it to FashionAI after the row is saved in `klumit_whatsapp_messages`. Matching ignores leading whitespace. `fashion` and `dmi` are case-insensitive.
-
-The POST runs only when both `FASHIONAI_WEBHOOK_URL` and `FASHIONAI_WEBHOOK_SECRET` are set. If either is missing, FashionAI is skipped and the rest of the bridge behaves as before.
-
-These messages are never sent to FashionAI:
-
-- Messages that start with `תגיב` (those still reply to the customer).
-- Messages from customers or anyone other than Mor, even if the text starts with those words.
-- Echoes from the linked business account (`from_me = true`).
-
-Mor is recognized with the same rules as manager commands: sender phone is `FORWARD_TO` (default `972542600177`), the chat or sender JID is his LID `190065372352624@lid` (a device suffix such as `:4` still matches) or another manager JID learned in `auth/manager-jids.json`, or the message quotes a message this bridge forwarded to him.
-
-The request times out after 10 seconds. Failures are logged without the secret and do not crash the process or block saving the message or handling `תגיב`. `messageId` is the WhatsApp message id.
-
-- Method: `POST`
-- `Content-Type: application/json`
-- `Authorization: Bearer ${FASHIONAI_WEBHOOK_SECRET}`
-
-```json
-{
-  "event": "mor_whatsapp_command",
-  "messageId": "wamid.example",
-  "chatJid": "190065372352624@lid",
-  "senderPhone": "972542600177",
-  "senderName": "Mor",
-  "body": "פאשן ...",
-  "timestamp": "2026-12-12T08:00:00.000Z"
-}
-```
-
-`senderPhone` and `senderName` are JSON `null` when WhatsApp does not provide them. `body` is the message text as received (captions included). `timestamp` is the WhatsApp message time in ISO-8601.
 
 ## Other routes
 
