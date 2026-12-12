@@ -25,14 +25,9 @@ import {
 } from './admin-notify.mjs';
 import { handlePersonalCouponMessage } from './coupon-flow.mjs';
 import { createSupabaseCouponStore } from './coupon-store.mjs';
+import { MOR_FORWARD_PHONE, isMorInbound } from './fashion-command.mjs';
+import { dispatchMorWhatsAppWebhook } from './mor-webhook.mjs';
 import { createShopifyDiscountClient } from './shopify-discount.mjs';
-import {
-  FASHION_WEBHOOK_TIMEOUT_MS,
-  MOR_FORWARD_PHONE,
-  isMorInbound,
-  postFashionAiCommand,
-  shouldForwardToFashionAi,
-} from './fashion-command.mjs';
 
 const {
   SUPABASE_URL,
@@ -43,8 +38,6 @@ const {
   PAIRING_PHONE = '972549903139',
   AUTH_DIR = './auth',
   PORT = '3000',
-  FASHIONAI_WEBHOOK_URL,
-  FASHIONAI_WEBHOOK_SECRET,
 } = process.env;
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !ADMIN_KEY) {
@@ -63,8 +56,6 @@ function adminNotifyToken() {
 const FORWARD_PHONE = normalizePhone(FORWARD_TO);
 const FORWARD_JID = `${FORWARD_PHONE}@s.whatsapp.net`;
 const DEFAULT_PAIRING_PHONE = normalizePhone(PAIRING_PHONE);
-const FASHION_WEBHOOK_URL = String(FASHIONAI_WEBHOOK_URL || '').trim();
-const FASHION_WEBHOOK_SECRET = String(FASHIONAI_WEBHOOK_SECRET || '').trim();
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
@@ -74,19 +65,27 @@ const couponStore = createSupabaseCouponStore(supabase);
 const couponShopify = createShopifyDiscountClient();
 const logger = pino({ level: 'warn' });
 
-if (FASHION_WEBHOOK_URL && FASHION_WEBHOOK_SECRET) {
-  console.log('FashionAI webhook forwarding enabled');
-} else {
-  console.log('FashionAI webhook forwarding disabled');
+function webhookConfigured(url, secret) {
+  return Boolean(String(url || '').trim() && String(secret || '').trim());
 }
+console.log(
+  webhookConfigured(process.env.FASHIONAI_WEBHOOK_URL, process.env.FASHIONAI_WEBHOOK_SECRET)
+    ? 'FashionAI webhook forwarding enabled'
+    : 'FashionAI webhook forwarding disabled'
+);
+console.log(
+  webhookConfigured(process.env.KLUMIT_BOT_WEBHOOK_URL, process.env.KLUMIT_BOT_WEBHOOK_SECRET)
+    ? 'Klumit bot webhook forwarding enabled'
+    : 'Klumit bot webhook forwarding disabled'
+);
 
 const REPLY_CMD = /^\s*תגיב\s+([\s\S]+)$/;
 
 // WhatsApp may address the manager by LID instead of phone, so his chat JIDs are learned and persisted
 const MANAGER_FILE = path.join(AUTH_DIR, 'manager-jids.json');
 const managerJids = new Set();
-/** WhatsApp ids already handed to FashionAI in this process, so a redelivery does not send twice. */
-const fashionPostedIds = new Set();
+/** Message ids already handed to one Mor webhook. A redelivery does not POST again. */
+const morWebhookIds = new Set();
 
 async function loadManagerJids() {
   try {
@@ -501,37 +500,6 @@ async function handleMessage(sock, msg, upsertType) {
     if (senderJid) await rememberManagerJid(senderJid);
     noteEvent('manager_message', { senderPhone });
 
-    // POST after the row is saved. Start it immediately, but do not let it delay or
-    // replace תגיב. postFashionAiCommand never throws and never logs the secret.
-    let fashionPost = null;
-    if (
-      FASHION_WEBHOOK_URL &&
-      FASHION_WEBHOOK_SECRET &&
-      !fashionPostedIds.has(key.id) &&
-      shouldForwardToFashionAi(parsed.text, morIdentity)
-    ) {
-      fashionPostedIds.add(key.id);
-      fashionPost = postFashionAiCommand(
-        {
-          messageId: key.id,
-          chatJid,
-          senderPhone,
-          senderName,
-          body: parsed.text,
-          timestamp: waTimestamp,
-        },
-        {
-          url: FASHION_WEBHOOK_URL,
-          secret: FASHION_WEBHOOK_SECRET,
-          identity: morIdentity,
-          timeoutMs: FASHION_WEBHOOK_TIMEOUT_MS,
-        }
-      ).then((result) => {
-        if (!result?.sent) fashionPostedIds.delete(key.id);
-        return result;
-      });
-    }
-
     if (parsed.text) {
       try {
         await handleManagerCommand(sock, chatJid, targetChat, parsed.text);
@@ -539,9 +507,24 @@ async function handleMessage(sock, msg, upsertType) {
         console.error('manager command failed', key.id, e?.message || e);
       }
     }
-    if (fashionPost) {
-      const result = await fashionPost;
-      if (result?.sent) console.log('FashionAI webhook sent', key.id);
+    // One POST for FashionAI or the Klumit bot. Do not also call postFashionAiCommand.
+    // תגיב has already run and is not posted. Customers never enter this branch.
+    try {
+      const result = await dispatchMorWhatsAppWebhook({
+        fresh: Boolean(inserted?.length),
+        seenIds: morWebhookIds,
+        identity: morIdentity,
+        body: parsed.text || '',
+        messageId: key.id,
+        chatJid,
+        senderPhone,
+        senderName,
+        timestamp: waTimestamp,
+        env: process.env,
+      });
+      if (result.target) noteEvent('mor_webhook', { target: result.target, sent: !!result.sent });
+    } catch (e) {
+      console.error('mor webhook failed', e?.name || 'error');
     }
     return;
   }
