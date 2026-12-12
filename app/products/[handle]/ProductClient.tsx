@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import Image from 'next/image';
 import { useCartStore } from '@/store/cartStore';
-import { ChevronLeft, ChevronRight, ChevronDown, X, Share2, Maximize2, MessageCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, X, Share2, Maximize2 } from 'lucide-react';
 import Link from 'next/link';
 import Toast from '@/components/Toast';
 import ProductCard from '@/components/ProductCard';
@@ -27,6 +27,7 @@ import {
 } from '@/lib/product-material';
 import { parseProductDimensions } from '@/lib/product-dimensions';
 import { whatsappUrl } from '@/lib/contact';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 
 interface Product {
   id: string;
@@ -477,20 +478,33 @@ export default function ProductClient({ product, relatedProducts: initialRelated
     };
   }, [product, selectedImage, filteredImages]);
 
-  // Show/hide floating cart button on mobile scroll
+  // Mobile buy bar only once the in-page purchase block has left the screen.
+  // ResizeObserver catches the shift when webfonts and photos settle, which a single
+  // scroll read misses — that was leaving the bar up over a button already in view.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    
-    const handleScroll = () => {
+    const update = () => {
       const ctaSection = document.querySelector('[data-cta-section]');
-      if (ctaSection) {
-        const rect = ctaSection.getBoundingClientRect();
-        setShowFloatingCart(rect.bottom < 0);
-      }
+      if (!ctaSection) return;
+      const rect = ctaSection.getBoundingClientRect();
+      const onScreen = rect.bottom > 8 && rect.top < window.innerHeight - 8;
+      setShowFloatingCart(!onScreen);
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    let cancelled = false;
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(document.body);
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    document.fonts?.ready.then(() => {
+      if (!cancelled) update();
+    });
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
   }, []);
 
   // Handle swipe for mobile images
@@ -746,6 +760,18 @@ export default function ProductClient({ product, relatedProducts: initialRelated
   const priceAmount = currentVariant?.price.amount ?? product.priceRange.minVariantPrice.amount;
   const price = formatPrice(priceAmount);
   const promoPrice = salePrice(priceAmount);
+  const savingsAmount = promoPrice
+    ? Math.max(0, Math.round(parseFloat(priceAmount) - promotionPrice(parseFloat(priceAmount))))
+    : 0;
+  const material = detectProductMaterial(
+    product.title,
+    product.description,
+    product.descriptionHtml,
+    product.productType,
+    product.vendor,
+    ...(product.tags || [])
+  );
+  const materialKey = materialTranslationKey(material);
 
   // חילוץ השורה הראשונה מהתיאור (רק טקסט, ללא HTML)
   const extractFirstLine = (description: string | undefined): string => {
@@ -826,6 +852,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
           : t('products.addToCart');
     const button = (
       <button
+        type="button"
         onClick={handleAddToCart}
         disabled={isDisabled}
         className={`w-full text-white ${isMobile ? 'py-3 px-6' : 'py-4 px-6'} text-sm tracking-luxury uppercase font-light transition-luxury flex items-center justify-center gap-2 ${
@@ -853,27 +880,23 @@ export default function ProductClient({ product, relatedProducts: initialRelated
     ) : button;
 
     return (
-      <div className={`space-y-2 ${isMobile ? '' : 'md:space-y-3'}`}>
-        <div className="space-y-2">
-          <p className="text-[11px] md:text-xs font-light leading-relaxed text-stone">
-            {t('products.purchaseTrustLine')}
-          </p>
-          <a
-            href={whatsappContactHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex w-full items-center justify-center gap-2 rounded-sm border border-emerald-600/35 px-3 py-2.5 text-[11px] font-light text-emerald-800 transition-colors hover:bg-emerald-50/60 md:text-xs"
-          >
-            <MessageCircle size={17} strokeWidth={1.5} className="shrink-0 text-emerald-700" aria-hidden />
-            <span className="text-center leading-snug">{t('products.whatsappContactCta')}</span>
-          </a>
-        </div>
+      <div className="space-y-2.5">
         {addToCartButton}
-        <button 
-          onClick={handleShareWhatsApp}
-          className={`w-full border border-emerald-600 text-emerald-700 ${isMobile ? 'py-3 px-6' : 'py-4 px-6'} text-sm tracking-luxury uppercase font-light hover:bg-emerald-600 hover:text-cream transition-luxury flex items-center justify-center gap-2`}
+        <a
+          href={whatsappContactHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex w-full items-center justify-center gap-2 border border-sand-dark px-4 py-3 text-[13px] font-light tracking-wide text-espresso transition-colors duration-300 hover:border-espresso"
         >
-          <Share2 size={18} />
+          <WhatsAppIcon className="h-[18px] w-[18px] shrink-0 text-[#128C7E]" />
+          {t('products.whatsappContactCta')}
+        </a>
+        <button
+          type="button"
+          onClick={handleShareWhatsApp}
+          className="!min-h-0 !min-w-0 mx-auto flex items-center justify-center gap-1.5 py-1 text-xs font-light text-stone underline-offset-4 transition-colors hover:text-espresso hover:underline"
+        >
+          <Share2 size={14} strokeWidth={1.5} aria-hidden />
           {t('products.shareViaWhatsApp')}
         </button>
       </div>
@@ -885,7 +908,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
 
       <main
         id="main-content"
-        className={`mx-auto w-full max-w-[1400px] flex-grow px-4 pt-0 md:py-20 ${showFloatingCart ? 'pb-56 md:pb-20' : 'pb-16 md:pb-20'}`}
+        className={`mx-auto w-full max-w-[1400px] flex-grow px-4 pt-0 md:py-20 ${showFloatingCart ? 'pb-28 md:pb-20' : 'pb-16 md:pb-20'}`}
         role="main"
       >
         <div className="grid grid-cols-12 gap-4 md:gap-6 items-start md:items-stretch">
@@ -960,7 +983,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
                     {filteredImages.map(({ node }, index) => (
                       <div
                         key={node.url}
-                        className="relative bg-cream w-full flex-shrink-0 cursor-pointer border border-sand/50 flex items-center justify-center px-2 py-3"
+                        className="relative bg-cream w-full flex-shrink-0 cursor-pointer border border-sand/50 flex items-center justify-center px-2 py-2"
                         onClick={() => handleImageClick(index)}
                       >
                         <Image
@@ -968,7 +991,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
                           alt={`${product.title} - תמונה ${index + 1}`}
                           width={2000}
                           height={2500}
-                          className="studio-photo max-h-[min(85dvh,920px)] h-auto w-full object-contain object-center"
+                          className="studio-photo h-auto w-full max-h-[min(24vh,220px)] object-contain object-center"
                           priority={index === 0}
                           loading={index <= 1 ? 'eager' : 'lazy'}
                           sizes="100vw"
@@ -1021,7 +1044,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
                   )}
                 </div>
                 {filteredImages.length > 1 && (
-                  <p className="text-center text-[10px] tracking-[0.14em] uppercase text-stone pt-2 pb-1 px-2">
+                  <p className="px-2 pt-1 text-center text-[10px] uppercase tracking-[0.14em] text-stone">
                     {t('products.gallerySwipeHint')}
                   </p>
                 )}
@@ -1077,7 +1100,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
           <div className="col-span-12 md:col-span-4 order-2 md:order-1 md:self-stretch">
             <div className="md:sticky md:top-32">
               {/* Product Info - shared mobile & desktop */}
-              <div className="text-right space-y-5 px-4 md:px-0 pt-4 md:pt-0">
+              <div className="text-right space-y-3 px-4 pt-2 md:space-y-5 md:px-0 md:pt-0">
                 {/* Title */}
                 <div>
                   <h1 className="text-2xl md:text-4xl lg:text-5xl font-light font-display leading-tight text-espresso">
@@ -1088,18 +1111,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
                       {firstLine}
                     </p>
                   )}
-                  {(() => {
-                    const material = detectProductMaterial(
-                      product.title,
-                      product.description,
-                      product.descriptionHtml,
-                      product.productType,
-                      product.vendor,
-                      ...(product.tags || [])
-                    );
-                    const materialKey = materialTranslationKey(material);
-                    if (!materialKey) return null;
-                    return (
+                  {materialKey ? (
                       <p
                         className={`mt-3 inline-flex items-center text-[11px] md:text-xs tracking-[0.14em] uppercase px-2.5 py-1 border ${
                           material === 'leather'
@@ -1119,26 +1131,43 @@ export default function ProductClient({ product, relatedProducts: initialRelated
                           </span>
                         ) : null}
                       </p>
-                    );
-                  })()}
+                  ) : null}
                 </div>
 
                 {/* Price */}
                 <div>
                   {promoPrice ? (
                     <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="text-xl md:text-2xl lg:text-3xl font-normal text-sale">₪{promoPrice}</span>
-                      <span className="text-base md:text-lg font-light text-stone line-through">₪{price}</span>
+                      <span className="text-[1.75rem] font-normal leading-none text-sale md:text-3xl">₪{promoPrice}</span>
+                      <span className="text-base font-light text-stone line-through md:text-lg">₪{price}</span>
                       <span className="bg-sale px-2 py-1 text-xs font-semibold leading-none text-white">
                         <span dir="ltr">-{SITE_PROMOTION.percent}%</span>
                       </span>
                     </p>
                   ) : (
-                    <p className="text-xl md:text-2xl lg:text-3xl font-light text-espresso">
+                    <p className="text-[1.75rem] font-normal leading-none text-espresso md:text-3xl">
                       ₪{price}
                     </p>
                   )}
-                  <p className="text-xs font-light text-stone mt-1">{t('products.includingVAT')}</p>
+                  <p className="mt-1.5 text-xs font-light text-stone">
+                    {t('products.includingVAT')}
+                    {savingsAmount > 0 ? (
+                      <span className="text-sale">
+                        {' '}
+                        · {t('products.youSave')} ₪{formatPrice(savingsAmount)}
+                      </span>
+                    ) : null}
+                  </p>
+                  <ul className="mt-3 flex flex-wrap text-[12px] font-light leading-snug text-stone-dark">
+                    {(material === 'leather'
+                      ? [t('products.trustLeather'), t('products.trustShipping'), t('products.trustReturns'), t('products.trustPayment')]
+                      : [t('products.trustShipping'), t('products.trustReturns'), t('products.trustPayment')]
+                    ).map((item) => (
+                      <li key={item} className="before:mx-1.5 before:text-sand-dark before:content-['·'] first:before:content-none">
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
                 {/* Color Selection */}
@@ -1373,9 +1402,10 @@ export default function ProductClient({ product, relatedProducts: initialRelated
             : t('products.addToCart');
         const button = (
           <button
+            type="button"
             onClick={handleAddToCart}
             disabled={isDisabled}
-            className={`text-white py-3 px-8 text-sm tracking-luxury uppercase font-light transition-luxury flex-shrink-0 flex items-center justify-center gap-2 ${
+            className={`text-white py-3 px-5 text-sm tracking-luxury uppercase font-light transition-luxury flex-shrink-0 flex items-center justify-center gap-2 ${
               isAddingToCart
                 ? 'bg-emerald-600 cursor-wait'
                 : 'bg-espresso hover:bg-espresso-light'
@@ -1392,30 +1422,28 @@ export default function ProductClient({ product, relatedProducts: initialRelated
           </button>
         );
         return (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-sand bg-cream shadow-lg pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 px-4">
-          <p className="mb-1.5 text-center text-[10px] font-light leading-snug text-stone">
-            {t('products.purchaseTrustLine')}
-          </p>
-          <a
-            href={whatsappContactHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mb-3 block text-center text-[10px] font-light text-emerald-700 underline underline-offset-2"
-          >
-            {t('products.whatsappContactCta')}
-          </a>
-          <div className="mx-auto flex max-w-md items-center gap-4">
-            <div className="flex-1">
+        <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-sand bg-cream px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(44,36,32,0.06)]">
+          <div className="mx-auto flex max-w-md items-center gap-3">
+            <div className="min-w-0 flex-1">
               {promoPrice ? (
                 <p className="flex items-baseline gap-2">
-                  <span className="text-lg font-normal text-sale">₪{promoPrice}</span>
+                  <span className="text-lg font-normal leading-none text-sale">₪{promoPrice}</span>
                   <span className="text-sm font-light text-stone line-through">₪{price}</span>
                 </p>
               ) : (
-                <p className="text-lg font-light text-espresso">₪{price}</p>
+                <p className="text-lg font-normal leading-none text-espresso">₪{price}</p>
               )}
-              <p className="line-clamp-2 text-xs font-light text-stone">{product.title}</p>
+              <p className="mt-1 truncate text-[11px] font-light text-stone">{t('products.purchaseTrustLine')}</p>
             </div>
+            <a
+              href={whatsappContactHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t('products.whatsappContactCta')}
+              className="flex h-11 w-11 shrink-0 items-center justify-center border border-sand-dark text-espresso"
+            >
+              <WhatsAppIcon className="h-5 w-5 text-[#128C7E]" />
+            </a>
             {isInCart ? (
               <Tooltip content={t('products.inYourCart')} position="top">
                 {button}

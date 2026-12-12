@@ -128,6 +128,13 @@ export interface Translations {
   'products.shareViaWhatsApp': string;
   /** Trust microcopy above add-to-cart */
   'products.purchaseTrustLine': string;
+  /** Short chips under the price on the product page */
+  'products.trustLeather': string;
+  'products.trustShipping': string;
+  'products.trustReturns': string;
+  'products.trustPayment': string;
+  /** Shown next to a sale price, before the shekel amount */
+  'products.youSave': string;
   /** Link label — WhatsApp for pre-purchase questions */
   'products.whatsappContactCta': string;
   /** Last unit(s) already held in the shopper's cart */
@@ -564,7 +571,12 @@ export const translations: Record<Language, Translations> = {
     'products.related': 'מוצרים דומים',
     'products.shareViaWhatsApp': 'שתפו בוואטסאפ',
     'products.purchaseTrustLine': 'משלוח חינם מעל ₪500 · תשלום מאובטח',
-    'products.whatsappContactCta': 'שאלות לפני הקנייה? נענה בוואטסאפ',
+    'products.trustLeather': 'עור איטלקי',
+    'products.trustShipping': 'משלוח חינם מעל ₪500',
+    'products.trustReturns': 'החלפה תוך 14 יום',
+    'products.trustPayment': 'תשלום מאובטח',
+    'products.youSave': 'חיסכון',
+    'products.whatsappContactCta': 'ייעוץ בוואטסאפ',
     'products.inYourCart': 'נמצא בסל שלך',
     'products.materialLeather': 'עור אמיתי',
     'products.materialFaux': 'דמוי עור',
@@ -997,7 +1009,12 @@ export const translations: Record<Language, Translations> = {
     'products.related': 'Related Products',
     'products.shareViaWhatsApp': 'Share via WhatsApp',
     'products.purchaseTrustLine': 'Free shipping over ₪500 · Secure checkout',
-    'products.whatsappContactCta': 'Questions before you buy? Message us on WhatsApp',
+    'products.trustLeather': 'Italian leather',
+    'products.trustShipping': 'Free shipping over ₪500',
+    'products.trustReturns': 'Exchange within 14 days',
+    'products.trustPayment': 'Secure payment',
+    'products.youSave': 'You save',
+    'products.whatsappContactCta': 'WhatsApp consult',
     'products.inYourCart': 'In your cart',
     'products.materialLeather': 'Genuine leather',
     'products.materialFaux': 'Faux leather',
@@ -1430,7 +1447,12 @@ export const translations: Record<Language, Translations> = {
     'products.related': 'Похожие товары',
     'products.shareViaWhatsApp': 'Поделиться в WhatsApp',
     'products.purchaseTrustLine': 'Бесплатная доставка от ₪500 · Безопасная оплата',
-    'products.whatsappContactCta': 'Вопросы перед покупкой? Напишите в WhatsApp',
+    'products.trustLeather': 'Итальянская кожа',
+    'products.trustShipping': 'Бесплатная доставка от ₪500',
+    'products.trustReturns': 'Обмен в течение 14 дней',
+    'products.trustPayment': 'Безопасная оплата',
+    'products.youSave': 'Экономия',
+    'products.whatsappContactCta': 'Консультация в WhatsApp',
     'products.inYourCart': 'Уже в вашей корзине',
     'products.materialLeather': 'Натуральная кожа',
     'products.materialFaux': 'Искусственная кожа',

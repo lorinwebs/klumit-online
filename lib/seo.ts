@@ -152,6 +152,28 @@ export interface FaqItem {
   answer: string;
 }
 
+/** Buying-guide article. The visible page must show the same headline and description. */
+export function generateGuideJsonLd(guide: {
+  title: string;
+  description: string;
+  url: string;
+  datePublished: string;
+}) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: guide.title,
+    description: guide.description,
+    datePublished: guide.datePublished,
+    dateModified: guide.datePublished,
+    author: ORGANIZATION,
+    publisher: ORGANIZATION,
+    mainEntityOfPage: guide.url,
+    url: guide.url,
+    inLanguage: 'he-IL',
+  };
+}
+
 /** Only for pages that show the same questions and answers as visible text. */
 export function generateFaqJsonLd(items: FaqItem[]) {
   return {

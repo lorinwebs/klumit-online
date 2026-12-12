@@ -7,6 +7,7 @@ import JsonLd from '@/components/seo/JsonLd';
 import { shopifyClient, ARTICLES_QUERY } from '@/lib/shopify';
 import { getArticleCover } from '@/lib/blog-covers';
 import { generateBlogJsonLd } from '@/lib/seo';
+import { BUYING_GUIDES } from '@/lib/buying-guides';
 
 // Must be a numeric literal for Next.js segment config static analysis
 export const revalidate = 60;
@@ -73,6 +74,25 @@ export default async function BlogPage() {
             טיפים, השראה ועולם העור האיטלקי
           </p>
         </div>
+
+        <section aria-label="מדריכי קנייה" className="mb-14 grid gap-3 md:grid-cols-2 md:gap-4">
+          {BUYING_GUIDES.map((guide) => (
+            <Link
+              key={guide.path}
+              href={guide.path}
+              className="group border border-sand bg-cream-deep px-5 py-6 transition-colors duration-300 hover:border-espresso md:px-7 md:py-8"
+            >
+              <p className="mb-2 text-[11px] uppercase tracking-[0.16em] text-stone">{guide.eyebrow}</p>
+              <h2 className="font-display text-xl font-light leading-snug text-espresso transition-colors duration-300 group-hover:text-terracotta md:text-2xl">
+                {guide.heading}
+              </h2>
+              <p className="mt-2 line-clamp-3 text-sm font-light leading-relaxed text-stone-dark">{guide.description}</p>
+              <span className="mt-4 inline-block text-sm font-medium text-terracotta underline-offset-4 group-hover:underline">
+                למדריך &larr;
+              </span>
+            </Link>
+          ))}
+        </section>
 
         {articles.length === 0 ? (
           <div className="text-center py-20">

@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next';
+import { BUYING_GUIDES } from '@/lib/buying-guides';
 import { BRAND_PAGES, brandPath } from '@/lib/brand-pages';
 import { CATEGORY_PAGES, MIN_SUBCATEGORY_PRODUCTS, SUBCATEGORY_PAGES } from '@/lib/category-pages';
 import { SITE_URL } from '@/lib/seo';
@@ -106,6 +107,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(),
       changeFrequency: 'weekly' as const,
       priority: 0.8,
+    })),
+    ...BUYING_GUIDES.map((guide) => ({
+      url: `${BASE_URL}${guide.path}`,
+      lastModified: new Date(guide.datePublished),
+      changeFrequency: 'monthly' as const,
+      priority: 0.75,
     })),
     // Filtered /products?tab=… URLs are intentionally omitted — they canonicalize to /products.
     {
