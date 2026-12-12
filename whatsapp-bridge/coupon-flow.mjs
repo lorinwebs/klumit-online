@@ -23,12 +23,26 @@
  *
  * A remainder of 0 means no code is created. Automatic discounts that do not
  * combine (the store's usual sale) leave the code at 30%, so the public code
- * stays `<name>-קלומית-30`. If the automatic-discount query is unavailable,
+ * stays `<NAME>-KLUMIT-30`. If the automatic-discount query is unavailable,
  * the code is still 30% and non-combining, so it cannot push the total over 30%.
+ *
+ * Coupon codes are uppercase English ASCII only: LORIN-KLUMIT-30, never
+ * לורין-קלומית-30 or a mix of the two. A Hebrew contact name is transliterated.
+ * The WhatsApp greeting still uses the name as written (היי לורין,).
+ *
+ * COUPON_CAMPAIGN_MAX_ISSUED is a soft target for Mor's running count
+ * (3/10, 8/10, 11/10). Issuing does not stop there. When the count hits
+ * COUPON_CAMPAIGN_ALERT_AT (default 8), Mor gets one note asking whether to
+ * raise the target. Coupons stop at the target only when
+ * COUPON_CAMPAIGN_HARD_STOP=true. That flag defaults to false.
  *
  * Customer replies are written as צוות קלומית and must never contain "בוט".
  * Manager notifications are separate and always start with "גרוק בוט:".
  */
+
+import { englishCouponToken } from './hebrew-name.mjs';
+
+export { englishCouponToken };
 
 export const MAX_TOTAL_DISCOUNT = 0.3;
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -72,9 +86,12 @@ export function isDiscountRequest(text) {
   return DISCOUNT_INTENT.some((pattern) => pattern.test(value));
 }
 
+const ENGLISH_CODE = /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
+
 /** Keep Hebrew and Latin letters and digits. Collapse whitespace to a single hyphen. */
 export function sanitizeCouponName(raw) {
-  const collapsed = String(raw || '').trim().replace(/\s+/g, '-');
+  const stripped = String(raw || '').replace(/[\u0591-\u05C7]/g, '');
+  const collapsed = stripped.trim().replace(/\s+/g, '-');
   const cleaned = collapsed.replace(/[^\p{Script=Hebrew}\p{Script=Latin}0-9-]/gu, '');
   const name = cleaned.replace(/-+/g, '-').replace(/^-|-$/g, '');
   if (!name || !/[\p{Script=Hebrew}\p{Script=Latin}]/u.test(name)) return null;
@@ -103,9 +120,15 @@ export function messageLooksLikeName(text) {
   return Boolean(extractCouponName(trimmed));
 }
 
+/** `<ENGLISH-NAME>-KLUMIT-<percent>`, or null when the name has no usable letter. */
 export function buildCouponCode(name, percentage) {
-  const shown = shownPercent(percentage);
-  return `${name}-קלומית-${shown}`;
+  const display = extractCouponName(name);
+  if (!display) return null;
+  const token = englishCouponToken(display);
+  if (!token) return null;
+  const code = `${token}-KLUMIT-${shownPercent(percentage)}`;
+  if (!ENGLISH_CODE.test(code)) return null;
+  return code;
 }
 
 /** Hundredths of a percent, so 30% is 3000 and 20% is 2000. */
@@ -172,6 +195,9 @@ export function resolveCouponPercentage(automaticDiscounts) {
 }
 
 export function buildBasicCodeDiscountInput({ code, title, percentage, startsAt, endsAt }) {
+  if (!ENGLISH_CODE.test(String(code || ''))) {
+    throw new Error('coupon code must be uppercase English ASCII');
+  }
   const shown = Math.round(Number(percentage) * 100);
   if (!Number.isFinite(shown) || shown <= 0 || shown > 30) {
     throw new Error(`refusing coupon percentage ${percentage}: hard cap is 30%`);
@@ -204,14 +230,36 @@ export function couponStillUsable(record, now, usageCount) {
   return true;
 }
 
-/** Unset or blank COUPON_CAMPAIGN_MAX_ISSUED means unlimited. */
+function readAlertAt(env) {
+  const raw = env?.COUPON_CAMPAIGN_ALERT_AT;
+  if (raw == null || String(raw).trim() === '') return 8;
+  const alertAt = Number(String(raw).trim());
+  if (!Number.isInteger(alertAt) || alertAt < 1) return 8;
+  return alertAt;
+}
+
+/**
+ * Unset or blank COUPON_CAMPAIGN_MAX_ISSUED means unlimited.
+ * `max` is a soft reporting target. `hardStop` refuses new codes only when
+ * COUPON_CAMPAIGN_HARD_STOP=true. `alertAt` defaults to 8.
+ */
 export function readCampaign(env = process.env) {
   const raw = env?.COUPON_CAMPAIGN_MAX_ISSUED;
-  if (raw == null || String(raw).trim() === '') return { max: null, id: null };
+  if (raw == null || String(raw).trim() === '') {
+    return { max: null, id: null, alertAt: null, hardStop: false };
+  }
   const max = Number(String(raw).trim());
-  if (!Number.isInteger(max) || max < 0) return { max: null, id: null };
+  if (!Number.isInteger(max) || max < 0) {
+    return { max: null, id: null, alertAt: null, hardStop: false };
+  }
   const id = String(env.COUPON_CAMPAIGN_ID || 'default').trim() || 'default';
-  return { max, id };
+  const hardStop = String(env?.COUPON_CAMPAIGN_HARD_STOP || '').trim().toLowerCase() === 'true';
+  return { max, id, alertAt: readAlertAt(env), hardStop };
+}
+
+/** One WhatsApp to Mor when the issued count hits the alert threshold. */
+export function campaignAlertBody(issued, max) {
+  return `שימו לב — הגענו כבר ל-${issued} מתוך ${max} קופונים בקמפיין הוואטסאפ! לא עוצר ב-${max} אוטומטית כדי לא לאבד לקוחות — רוצה להגדיל רשמית מעל ${max} או לעצור כשנגיע ל-${max}?`;
 }
 
 export function countLabel(issued, max) {
@@ -452,16 +500,17 @@ export async function handlePersonalCouponMessage({
     pending?.decision === 'asked_name' &&
     now.getTime() - new Date(pending.created_at || 0).getTime() <= NAME_WAIT_MS;
 
-  let name = extractCouponName(senderName);
+  let displayName = extractCouponName(senderName);
   let answeringName = false;
   if (pendingFresh && !intent && messageLooksLikeName(text)) {
-    name = extractCouponName(text);
-    answeringName = Boolean(name);
+    displayName = extractCouponName(text);
+    answeringName = Boolean(displayName);
   }
   if (!intent && !answeringName) return { action: 'ignore' };
 
   const campaign = readCampaign(env);
-  const person = () => personLabel({ name, phone: senderPhone });
+  const codeName = displayName ? englishCouponToken(displayName) : null;
+  const person = () => personLabel({ name: displayName, phone: senderPhone });
 
   const notify = async (body, label) => {
     if (!notifyManager) return;
@@ -471,7 +520,7 @@ export async function handlePersonalCouponMessage({
     if (sendToCustomer) await sendToCustomer(customerText([body]));
   };
 
-  if (!name) {
+  if (!displayName || !codeName) {
     await store.insert({
       customer_key: primaryKey,
       customer_phone: senderPhone,
@@ -492,7 +541,7 @@ export async function handlePersonalCouponMessage({
     const shown = shownPercent(active.percentage);
     const label = await campaignLabel(store, campaign);
     await reply(
-      customerRemindReply({ name, code: active.code, shown, endsAt: active.ends_at })
+      customerRemindReply({ name: displayName, code: active.code, shown, endsAt: active.ends_at })
     );
     const expiry = formatExpiry(active.ends_at);
     await notify(
@@ -504,7 +553,7 @@ export async function handlePersonalCouponMessage({
 
   if (!shopify?.isConfigured) {
     const label = await campaignLabel(store, campaign);
-    await reply(customerFollowUpReply(name));
+    await reply(customerFollowUpReply(displayName));
     await notify(
       `בקשת קופון לא הונפקה עבור הלקוח/ה ${person()} — חסר SHOPIFY_ADMIN_API_TOKEN על שרת הוואטסאפ (אותו טוקן של האתר, עם read_discounts ו-write_discounts)`,
       label
@@ -512,7 +561,7 @@ export async function handlePersonalCouponMessage({
     return { action: 'not_configured' };
   }
 
-  if (campaign.max != null) {
+  if (campaign.max != null && campaign.hardStop) {
     const issued = await store.countIssued(campaign.id);
     if (issued >= campaign.max) {
       const label = countLabel(issued, campaign.max);
@@ -520,12 +569,12 @@ export async function handlePersonalCouponMessage({
         customer_key: primaryKey,
         customer_phone: senderPhone,
         chat_jid: chatJid,
-        customer_name: name,
+        customer_name: displayName,
         decision: 'sold_out',
         campaign_id: campaign.id,
         created_at: now.toISOString(),
       });
-      await reply(customerSoldOutReply(name));
+      await reply(customerSoldOutReply(displayName));
       await notify(`לא הונפק קופון — המכסה מלאה עבור הלקוח/ה ${person()}`, label);
       return { action: 'sold_out' };
     }
@@ -554,7 +603,7 @@ export async function handlePersonalCouponMessage({
   }
   if (plan.percentage <= 0) {
     const label = await campaignLabel(store, campaign);
-    await reply(customerCapReply(name));
+    await reply(customerCapReply(displayName));
     await notify(
       `לא הונפק קופון עבור הלקוח/ה ${person()} — הנחה אוטומטית פעילה כבר ממצה את תקרת ה-30%`,
       label
@@ -563,7 +612,22 @@ export async function handlePersonalCouponMessage({
   }
 
   const { startsAt, endsAt } = weekWindow(now);
-  const desired = buildCouponCode(name, plan.percentage);
+  const desired = buildCouponCode(displayName, plan.percentage);
+  if (!desired) {
+    await store.insert({
+      customer_key: primaryKey,
+      customer_phone: senderPhone,
+      chat_jid: chatJid,
+      customer_name: displayName,
+      decision: 'asked_name',
+      campaign_id: campaign.id,
+      created_at: now.toISOString(),
+    });
+    const label = await campaignLabel(store, campaign);
+    await reply(customerAskNameReply());
+    await notify(`בקשת קופון בלי שם אנגלי עבור ${person()} — ביקשנו שם פרטי`, label);
+    return { action: 'asked_name' };
+  }
   let allocated;
   try {
     allocated = await allocateCode({
@@ -577,7 +641,7 @@ export async function handlePersonalCouponMessage({
     });
   } catch (error) {
     const label = await campaignLabel(store, campaign);
-    await reply(customerFollowUpReply(name));
+    await reply(customerFollowUpReply(displayName));
     await notify(`בקשת קופון נכשלה עבור הלקוח/ה ${person()} — ${error?.message || error}`, label);
     return { action: 'failed' };
   }
@@ -586,7 +650,7 @@ export async function handlePersonalCouponMessage({
     const label = await campaignLabel(store, campaign);
     await reply(
       customerRemindReply({
-        name,
+        name: displayName,
         code: allocated.code,
         shown: allocated.shown,
         endsAt: allocated.endsAt,
@@ -604,7 +668,7 @@ export async function handlePersonalCouponMessage({
     customer_key: primaryKey,
     customer_phone: senderPhone,
     chat_jid: chatJid,
-    customer_name: name,
+    customer_name: displayName,
     code: allocated.code,
     percentage: allocated.percentage,
     starts_at: new Date(allocated.startsAt).toISOString(),
@@ -620,7 +684,7 @@ export async function handlePersonalCouponMessage({
   const unread = automaticRead ? '' : ' הנחות אוטומטיות לא נקראו, הקוד לא משולב עם מבצעים.';
   await reply(
     customerCouponReply({
-      name,
+      name: displayName,
       code: allocated.code,
       shown: allocated.shown,
       endsAt: allocated.endsAt,
@@ -631,6 +695,9 @@ export async function handlePersonalCouponMessage({
     `הונפק קופון אישי ${allocated.code} (${allocated.shown}%, תקף ל-7 ימים עד ${expiry.manager}, שימוש אחד) עבור הלקוח/ה ${person()}.${unread}`,
     label
   );
+  if (campaign.max != null && campaign.alertAt != null && Number(issuedCount) === campaign.alertAt) {
+    await notify(campaignAlertBody(Number(issuedCount), campaign.max));
+  }
   return {
     action: 'issued',
     code: allocated.code,
