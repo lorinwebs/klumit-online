@@ -26,16 +26,25 @@ import {
 import { handlePersonalCouponMessage } from './coupon-flow.mjs';
 import { createSupabaseCouponStore } from './coupon-store.mjs';
 import { createShopifyDiscountClient } from './shopify-discount.mjs';
+import {
+  FASHION_WEBHOOK_TIMEOUT_MS,
+  MOR_FORWARD_PHONE,
+  isMorInbound,
+  postFashionAiCommand,
+  shouldForwardToFashionAi,
+} from './fashion-command.mjs';
 
 const {
   SUPABASE_URL,
   SUPABASE_SERVICE_ROLE_KEY,
   ADMIN_KEY,
-  FORWARD_TO = '972542600177',
+  FORWARD_TO = MOR_FORWARD_PHONE,
   // Business WhatsApp being linked (digits + country code). Used for 8-digit pairing code.
   PAIRING_PHONE = '972549903139',
   AUTH_DIR = './auth',
   PORT = '3000',
+  FASHIONAI_WEBHOOK_URL,
+  FASHIONAI_WEBHOOK_SECRET,
 } = process.env;
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !ADMIN_KEY) {
@@ -54,6 +63,8 @@ function adminNotifyToken() {
 const FORWARD_PHONE = normalizePhone(FORWARD_TO);
 const FORWARD_JID = `${FORWARD_PHONE}@s.whatsapp.net`;
 const DEFAULT_PAIRING_PHONE = normalizePhone(PAIRING_PHONE);
+const FASHION_WEBHOOK_URL = String(FASHIONAI_WEBHOOK_URL || '').trim();
+const FASHION_WEBHOOK_SECRET = String(FASHIONAI_WEBHOOK_SECRET || '').trim();
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
@@ -63,11 +74,19 @@ const couponStore = createSupabaseCouponStore(supabase);
 const couponShopify = createShopifyDiscountClient();
 const logger = pino({ level: 'warn' });
 
+if (FASHION_WEBHOOK_URL && FASHION_WEBHOOK_SECRET) {
+  console.log('FashionAI webhook forwarding enabled');
+} else {
+  console.log('FashionAI webhook forwarding disabled');
+}
+
 const REPLY_CMD = /^\s*תגיב\s+([\s\S]+)$/;
 
 // WhatsApp may address the manager by LID instead of phone, so his chat JIDs are learned and persisted
 const MANAGER_FILE = path.join(AUTH_DIR, 'manager-jids.json');
 const managerJids = new Set();
+/** WhatsApp ids already handed to FashionAI in this process, so a redelivery does not send twice. */
+const fashionPostedIds = new Set();
 
 async function loadManagerJids() {
   try {
@@ -378,6 +397,8 @@ async function handleMessage(sock, msg, upsertType) {
     type: parsed.type,
   });
 
+  const waTimestamp = new Date(Number(String(msg.messageTimestamp)) * 1000).toISOString();
+
   const { data: inserted, error } = await supabase
     .from(TABLE)
     .upsert(
@@ -392,7 +413,7 @@ async function handleMessage(sock, msg, upsertType) {
         message_type: parsed.type,
         body: parsed.text || null,
         media_mime: parsed.media?.mime || null,
-        wa_timestamp: new Date(Number(String(msg.messageTimestamp)) * 1000).toISOString(),
+        wa_timestamp: waTimestamp,
       },
       { onConflict: 'wa_message_id', ignoreDuplicates: true }
     )
@@ -442,7 +463,8 @@ async function handleMessage(sock, msg, upsertType) {
     }
   }
 
-  // Live incoming messages only (skip history dumps / echoes from us)
+  // Live incoming messages only (skip history dumps / echoes from us).
+  // Mor's messages to the business account arrive with from_me = false.
   if (fromMe) {
     noteEvent('skip_from_me', { upsertType });
     return;
@@ -460,21 +482,66 @@ async function handleMessage(sock, msg, upsertType) {
     }
   }
 
-  // Messages from the manager himself → commands, never forwarded back to him
+  // Messages from the manager himself → commands, never forwarded back to him.
+  // Same identity as FashionAI forwarding (phone / learned JID / known LID / quoted forward).
   const targetChat = isGroup ? null : await findForwardedChat(quotedId);
-  const senderIsForwardTarget = senderPhone === FORWARD_PHONE;
-  const isManager =
-    !isGroup && (senderIsForwardTarget || managerJids.has(chatJid) || managerJids.has(senderJid) || targetChat !== null);
+  const morIdentity = {
+    fromMe,
+    isGroup,
+    senderPhone,
+    chatJid,
+    senderJid,
+    forwardPhone: FORWARD_PHONE,
+    managerJids,
+    quotedForwardChat: targetChat,
+  };
+  const isManager = isMorInbound(morIdentity);
   if (isManager) {
     await rememberManagerJid(chatJid);
     if (senderJid) await rememberManagerJid(senderJid);
     noteEvent('manager_message', { senderPhone });
+
+    // POST after the row is saved. Start it immediately, but do not let it delay or
+    // replace תגיב. postFashionAiCommand never throws and never logs the secret.
+    let fashionPost = null;
+    if (
+      FASHION_WEBHOOK_URL &&
+      FASHION_WEBHOOK_SECRET &&
+      !fashionPostedIds.has(key.id) &&
+      shouldForwardToFashionAi(parsed.text, morIdentity)
+    ) {
+      fashionPostedIds.add(key.id);
+      fashionPost = postFashionAiCommand(
+        {
+          messageId: key.id,
+          chatJid,
+          senderPhone,
+          senderName,
+          body: parsed.text,
+          timestamp: waTimestamp,
+        },
+        {
+          url: FASHION_WEBHOOK_URL,
+          secret: FASHION_WEBHOOK_SECRET,
+          identity: morIdentity,
+          timeoutMs: FASHION_WEBHOOK_TIMEOUT_MS,
+        }
+      ).then((result) => {
+        if (!result?.sent) fashionPostedIds.delete(key.id);
+        return result;
+      });
+    }
+
     if (parsed.text) {
       try {
         await handleManagerCommand(sock, chatJid, targetChat, parsed.text);
       } catch (e) {
         console.error('manager command failed', key.id, e?.message || e);
       }
+    }
+    if (fashionPost) {
+      const result = await fashionPost;
+      if (result?.sent) console.log('FashionAI webhook sent', key.id);
     }
     return;
   }
