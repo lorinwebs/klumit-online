@@ -240,19 +240,67 @@ async function handleManagerCommand(sock, managerChat, targetChat, text) {
 // Handler: save to DB, then forward
 // ---------------------------------------------------------------------------
 
-async function resolveForwardJid(sock) {
+function lidFromMapping(sock, pnJid = FORWARD_JID) {
+  try {
+    const mapped = sock.signalRepository?.lidMapping?.getLIDForPN?.(pnJid);
+    if (!mapped) return null;
+    return String(mapped).endsWith('@lid') ? String(mapped) : `${mapped}@lid`;
+  } catch {
+    return null;
+  }
+}
+
+/** Candidate JIDs for Mor, in preference order (learned chat / LID / PN). */
+async function listForwardTargets(sock) {
+  const targets = [];
+  const add = (jid) => {
+    if (jid && !targets.includes(jid)) targets.push(jid);
+  };
+
+  // Prefer JIDs learned when Mor already wrote to the business WhatsApp
+  for (const jid of managerJids) add(jid);
+
+  const mappedLid = lidFromMapping(sock);
+  add(mappedLid);
+
   try {
     const results = await sock.onWhatsApp(FORWARD_PHONE);
-    const hit = Array.isArray(results) ? results.find((r) => r?.exists && r?.jid) : null;
-    if (hit?.jid) {
-      resolvedForwardJid = hit.jid;
-      return hit.jid;
-    }
+    const hit = Array.isArray(results) ? results.find((r) => r?.exists) : null;
+    if (hit?.lid) add(String(hit.lid).endsWith('@lid') ? hit.lid : `${hit.lid}@lid`);
+    if (hit?.jid) add(hit.jid);
   } catch (e) {
     console.warn('onWhatsApp(FORWARD_TO) failed', e?.message || e);
   }
-  resolvedForwardJid = FORWARD_JID;
-  return FORWARD_JID;
+
+  add(FORWARD_JID);
+  add(resolvedForwardJid);
+  return targets;
+}
+
+async function resolveForwardJid(sock) {
+  const targets = await listForwardTargets(sock);
+  resolvedForwardJid = targets[0] || FORWARD_JID;
+  return resolvedForwardJid;
+}
+
+/** Try each candidate JID until WhatsApp accepts the send (PN often returns bad-request; LID works). */
+async function sendToManager(sock, content) {
+  const targets = await listForwardTargets(sock);
+  if (!targets.length) throw new Error('no_forward_targets');
+
+  let lastErr = null;
+  for (const jid of targets) {
+    try {
+      const sent = await sock.sendMessage(jid, content);
+      resolvedForwardJid = jid;
+      await rememberManagerJid(jid);
+      return sent;
+    } catch (e) {
+      lastErr = e;
+      console.warn('sendToManager failed for', jid, e?.message || e);
+    }
+  }
+  throw lastErr || new Error('sendToManager_exhausted');
 }
 
 async function handleMessage(sock, msg, upsertType) {
@@ -398,7 +446,6 @@ async function handleMessage(sock, msg, upsertType) {
   // Customer message → forward to manager, remember which forwarded message maps to this chat
   const forwardIds = [];
   try {
-    const toJid = await resolveForwardJid(sock);
     const label = TYPE_LABEL[parsed.type];
     const header = [
       isGroup ? '📩 הודעה חדשה בקבוצה (וואטסאפ עסקי)' : '📩 הודעה חדשה בוואטסאפ העסקי',
@@ -411,17 +458,19 @@ async function handleMessage(sock, msg, upsertType) {
       .filter((line) => line !== undefined && line !== null && line !== '')
       .join('\n');
 
-    const sentHeader = await sock.sendMessage(toJid, { text: header });
+    const sentHeader = await sendToManager(sock, { text: header });
     if (sentHeader?.key?.id) forwardIds.push(sentHeader.key.id);
+    const toJid = resolvedForwardJid;
 
     if (buffer && parsed.media) {
       const { kind, mime, fileName, ptt } = parsed.media;
-      let sentMedia;
-      if (kind === 'image') sentMedia = await sock.sendMessage(toJid, { image: buffer });
-      else if (kind === 'video') sentMedia = await sock.sendMessage(toJid, { video: buffer });
-      else if (kind === 'audio') sentMedia = await sock.sendMessage(toJid, { audio: buffer, mimetype: mime, ptt });
-      else if (kind === 'sticker') sentMedia = await sock.sendMessage(toJid, { sticker: buffer });
-      else sentMedia = await sock.sendMessage(toJid, { document: buffer, mimetype: mime, fileName });
+      let content;
+      if (kind === 'image') content = { image: buffer };
+      else if (kind === 'video') content = { video: buffer };
+      else if (kind === 'audio') content = { audio: buffer, mimetype: mime, ptt };
+      else if (kind === 'sticker') content = { sticker: buffer };
+      else content = { document: buffer, mimetype: mime, fileName };
+      const sentMedia = await sendToManager(sock, content);
       if (sentMedia?.key?.id) forwardIds.push(sentMedia.key.id);
     }
 
@@ -542,14 +591,13 @@ http
       try {
         const { text } = await readJson(req);
         if (typeof text !== 'string' || !text.trim()) return json(400, { ok: false, reason: 'missing_text' });
-        const toJid = await resolveForwardJid(activeSock);
-        await activeSock.sendMessage(toJid, { text: text.slice(0, 4000) });
-        noteEvent('notify_sent', { to: toJid });
-        return json(200, { ok: true, to: toJid });
+        await sendToManager(activeSock, { text: text.slice(0, 4000) });
+        noteEvent('notify_sent', { to: resolvedForwardJid });
+        return json(200, { ok: true, to: resolvedForwardJid });
       } catch (e) {
         console.error('notify failed', e?.message || e);
         noteEvent('notify_failed', { message: String(e?.message || e).slice(0, 160) });
-        return json(500, { ok: false, reason: 'send_failed' });
+        return json(500, { ok: false, reason: 'send_failed', detail: String(e?.message || e).slice(0, 160) });
       }
     }
 
