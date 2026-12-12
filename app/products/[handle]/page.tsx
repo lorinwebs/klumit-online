@@ -14,6 +14,7 @@ import { isProductSoldOut } from '@/lib/product-availability';
 import { isDevOnlyProductHidden } from '@/lib/dev-only-products';
 import { matchesCatalogCategory } from '@/lib/product-search';
 import { matchesSubcategory } from '@/lib/products-server';
+import { guideLinksForProduct } from '@/lib/buying-guides';
 
 interface Product {
   id: string;
@@ -220,6 +221,7 @@ export default async function ProductPage({ params }: PageProps) {
       { name: product.title, url: `${SITE_URL}/products/${handle}` },
     ]);
     const browseLinks = [
+      ...guideLinksForProduct(product),
       ...subcategories.map((page) => ({ href: page.path, label: page.heading })),
       ...(categoryPage ? [{ href: categoryPage.path, label: categoryPage.heading }] : []),
       ...(brandPage ? [{ href: brandPath(brandPage), label: brandPage.heading ?? brandPage.name }] : []),

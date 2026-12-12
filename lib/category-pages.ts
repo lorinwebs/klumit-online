@@ -6,6 +6,8 @@ import type { FaqItem } from '@/lib/seo';
 export interface GuideSection {
   heading: string;
   paragraphs: string[];
+  /** A short link under the paragraphs, for a related buying guide */
+  links?: Array<{ href: string; label: string }>;
 }
 
 export interface CategoryPage {
@@ -44,6 +46,13 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
       {
         heading: 'עור איטלקי אמיתי או דמוי עור?',
         paragraphs: [ANSWERS.material],
+      },
+      {
+        heading: 'תיק לעבודה לנשים',
+        paragraphs: [
+          'לעבודה מתאימים תיק טוט, תיק כתף גדול או תיק גב. משווים את המידות שבעמוד המוצר למידות המחשב, ובוחרים בין Renato Angi ל-Mario Valentino לפי העור ולפי הצורה.',
+        ],
+        links: [{ href: '/guides/womens-work-bags', label: 'מדריך: תיק לעבודה לנשים מעור איטלקי' }],
       },
       {
         heading: 'תיקים לגברים',
@@ -110,6 +119,7 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
         paragraphs: [
           'ארנק קטן לגבר נכנס לכיס קדמי ומתאים למי שרוצה ארנק מינימליסטי בלי נפח מיותר. יש דגמים עם חלון תעודה, חריצים לכרטיסי אשראי ותא מטבעות, וגם ארנק לגבר עם רוכסן לשטרות ולמטבעות. כל הדגמים לגבר מרוכזים גם בעמוד התיקים והארנקים לגבר.',
         ],
+        links: [{ href: '/guides/mens-leather-wallets', label: 'מדריך: איך בוחרים ארנק עור לגבר' }],
       },
       {
         heading: 'איזה ארנק מתאים לך?',
@@ -201,6 +211,7 @@ export const SUBCATEGORY_PAGES: SubcategoryPage[] = [
     categories: ['bags'],
     tags: [PRODUCT_TAGS.shoulder],
     excludeTags: [PRODUCT_TAGS.men],
+    featuredLinks: [{ href: '/guides/womens-work-bags', label: 'תיק לעבודה לנשים מעור איטלקי' }],
     faq: [
       { question: 'האם תיקי הכתף עשויים מעור אמיתי?', answer: MATERIAL_VARIES },
       { question: 'אפשר לראות את התיקים לפני שקונים?', answer: ANSWERS.showroom },
@@ -223,6 +234,7 @@ export const SUBCATEGORY_PAGES: SubcategoryPage[] = [
     categories: ['bags'],
     tags: [PRODUCT_TAGS.handbag],
     excludeTags: [PRODUCT_TAGS.men],
+    featuredLinks: [{ href: '/guides/womens-work-bags', label: 'תיק לעבודה לנשים מעור איטלקי' }],
     faq: [
       {
         question: 'אפשר לשאת תיק יד גם על הכתף?',
@@ -283,6 +295,7 @@ export const SUBCATEGORY_PAGES: SubcategoryPage[] = [
     categories: ['bags'],
     tags: [PRODUCT_TAGS.backpack],
     excludeTags: [PRODUCT_TAGS.men],
+    featuredLinks: [{ href: '/guides/womens-work-bags', label: 'תיק לעבודה לנשים מעור איטלקי' }],
     faq: [
       {
         question: 'יש תיק גב שמתאים לאייפד או לטאבלט?',
@@ -332,6 +345,7 @@ export const SUBCATEGORY_PAGES: SubcategoryPage[] = [
     ],
     categories: ['bags'],
     tags: [PRODUCT_TAGS.leather, PRODUCT_TAGS.women],
+    featuredLinks: [{ href: '/guides/womens-work-bags', label: 'תיק לעבודה לנשים מעור איטלקי' }],
     faq: [
       {
         question: 'איך יודעים שהתיק עשוי מעור אמיתי?',
@@ -358,6 +372,7 @@ export const SUBCATEGORY_PAGES: SubcategoryPage[] = [
     categories: ['bags', 'wallets'],
     tags: [PRODUCT_TAGS.men],
     featuredLinks: [
+      { href: '/guides/mens-leather-wallets', label: 'מדריך: ארנקי עור לגבר ומתנות' },
       { href: '/products/ארנק-גבר-קטן-מעור-עם-חלון-תעודה-ותא-מטבעות', label: 'ארנק עור קטן לגבר' },
       { href: '/products/תיק-צד-לגבר-מעור-שחור', label: 'תיק צד לגבר מעור שחור' },
       { href: '/wallets', label: 'כל הארנקים' },

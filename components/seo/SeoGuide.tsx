@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import FaqList from '@/components/seo/FaqList';
+import { BUYING_GUIDES } from '@/lib/buying-guides';
 import { BRAND_PAGES, brandPath } from '@/lib/brand-pages';
 import { CATEGORY_PAGES, SUBCATEGORY_PAGES, type GuideSection } from '@/lib/category-pages';
 import type { FaqItem } from '@/lib/seo';
@@ -7,6 +8,7 @@ import type { FaqItem } from '@/lib/seo';
 /** Internal links to the other landing and help pages */
 export function siteGuideLinks(currentPath: string) {
   return [
+    ...BUYING_GUIDES.map((guide) => ({ href: guide.path, label: guide.name })),
     ...Object.values(CATEGORY_PAGES).map((page) => ({ href: page.path, label: page.name })),
     ...SUBCATEGORY_PAGES.map((page) => ({ href: page.path, label: page.name })),
     ...BRAND_PAGES.map((brand) => ({ href: brandPath(brand), label: brand.name })),
@@ -41,6 +43,19 @@ export default function SeoGuide({ title, sections = [], faq, links }: SeoGuideP
                     {paragraph}
                   </p>
                 ))}
+                {section.links && section.links.length > 0 && (
+                  <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+                    {section.links.map((link) => (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        className="text-[15px] text-terracotta underline underline-offset-4 transition-colors duration-300 hover:text-terracotta-dark"
+                      >
+                        {link.label}
+                      </Link>
+                    ))}
+                  </p>
+                )}
               </div>
             ))}
           </div>

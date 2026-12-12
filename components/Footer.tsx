@@ -19,6 +19,8 @@ const CATEGORY_LINKS = [
   { href: '/bags/evening-bags', label: 'תיקי ערב' },
   { href: '/bags/leather-bags-for-women', label: 'תיקי עור לנשים' },
   { href: '/men', label: 'תיקים וארנקים לגבר' },
+  { href: '/guides/mens-leather-wallets', label: 'ארנקי עור לגבר' },
+  { href: '/guides/womens-work-bags', label: 'תיק לעבודה לנשים' },
   { href: '/brands/renato-angi', label: 'Renato Angi' },
   { href: '/brands/mario-valentino', label: 'תיקי ולנטינו' },
 ];
