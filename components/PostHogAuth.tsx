@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect } from 'react';
-import { identifyPostHog, resetPostHog } from '@/lib/posthog-client';
+import { identifyPostHog, ignoreInAppBrowserErrors, resetPostHog } from '@/lib/posthog-client';
 import { supabase } from '@/lib/supabase';
 
 export default function PostHogAuth() {
   useEffect(() => {
+    ignoreInAppBrowserErrors();
+
     // No-op when PostHog or Supabase aren't configured
     if (!process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN) return;
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
