@@ -12,6 +12,7 @@
     "type-check": "tsc --noEmit",
     "prebuild": "npm run type-check",
     "check": "npm run lint && npm run type-check",
+    "test": "npm test --prefix whatsapp-bridge",
     "audit:product-copy": "tsx scripts/audit-product-copy.ts",
     "images": "node scripts/optimize-images.mjs"
   },

@@ -23,6 +23,9 @@ import {
   resolveNotifyToken,
   sendFirstAccepted,
 } from './admin-notify.mjs';
+import { handlePersonalCouponMessage } from './coupon-flow.mjs';
+import { createSupabaseCouponStore } from './coupon-store.mjs';
+import { createShopifyDiscountClient } from './shopify-discount.mjs';
 
 const {
   SUPABASE_URL,
@@ -56,6 +59,8 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
   realtime: { transport: ws }, // Node 20 has no native WebSocket
 });
+const couponStore = createSupabaseCouponStore(supabase);
+const couponShopify = createShopifyDiscountClient();
 const logger = pino({ level: 'warn' });
 
 const REPLY_CMD = /^\s*תגיב\s+([\s\S]+)$/;
@@ -522,6 +527,30 @@ async function handleMessage(sock, msg, upsertType) {
       .from(TABLE)
       .update({ forward_error: String(e?.message || e).slice(0, 500), forward_message_ids: forwardIds })
       .eq('id', rowId);
+  }
+
+  // Personal coupon only when this customer asked. Groups and the manager never reach here.
+  if (!isGroup && parsed.text?.trim()) {
+    const ts = Number(String(msg.messageTimestamp)) * 1000;
+    try {
+      const coupon = await handlePersonalCouponMessage({
+        chatJid,
+        senderPhone,
+        senderName,
+        text: parsed.text,
+        messageAt: Number.isFinite(ts) && ts > 0 ? new Date(ts) : new Date(),
+        store: couponStore,
+        shopify: couponShopify,
+        sendToCustomer: (body) => sock.sendMessage(chatJid, { text: body }),
+        notifyManager: (body) => sendToManager(sock, { text: body }),
+      });
+      if (coupon?.action && coupon.action !== 'ignore') {
+        noteEvent('coupon', { action: coupon.action });
+      }
+    } catch (e) {
+      console.error('coupon flow failed', key.id, e?.message || e);
+      noteEvent('coupon_failed', { message: String(e?.message || e).slice(0, 160) });
+    }
   }
 }
 
