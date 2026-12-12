@@ -12,6 +12,17 @@ import makeWASocket, {
   fetchLatestBaileysVersion,
   useMultiFileAuthState,
 } from '@whiskeysockets/baileys';
+import {
+  authorizeBearer,
+  collectTargets,
+  deliveryMode,
+  handleAdminNotifyHttp,
+  normalizeLid,
+  normalizePhone,
+  readJson,
+  resolveNotifyToken,
+  sendFirstAccepted,
+} from './admin-notify.mjs';
 
 const {
   SUPABASE_URL,
@@ -32,10 +43,9 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !ADMIN_KEY) {
 const TABLE = 'klumit_whatsapp_messages';
 const BUCKET = 'klumit-whatsapp-media';
 
-function normalizePhone(input) {
-  let d = String(input || '').replace(/\D/g, '');
-  if (d.startsWith('0')) d = `972${d.slice(1)}`;
-  return d;
+/** Bearer for POST /admin/notify. ADMIN_API_TOKEN when set, otherwise the existing ADMIN_KEY. */
+function adminNotifyToken() {
+  return resolveNotifyToken(process.env.ADMIN_API_TOKEN, ADMIN_KEY);
 }
 
 const FORWARD_PHONE = normalizePhone(FORWARD_TO);
@@ -242,39 +252,44 @@ async function handleManagerCommand(sock, managerChat, targetChat, text) {
 
 function lidFromMapping(sock, pnJid = FORWARD_JID) {
   try {
-    const mapped = sock.signalRepository?.lidMapping?.getLIDForPN?.(pnJid);
-    if (!mapped) return null;
-    return String(mapped).endsWith('@lid') ? String(mapped) : `${mapped}@lid`;
+    return normalizeLid(sock.signalRepository?.lidMapping?.getLIDForPN?.(pnJid));
   } catch {
+    return null;
+  }
+}
+
+async function lookupOnWhatsApp(sock, phone, failLabel) {
+  try {
+    const results = await sock.onWhatsApp(phone);
+    return Array.isArray(results) ? results.find((r) => r?.exists) || null : null;
+  } catch (e) {
+    console.warn(failLabel, e?.message || e);
     return null;
   }
 }
 
 /** Candidate JIDs for Mor, in preference order (learned chat / LID / PN). */
 async function listForwardTargets(sock) {
-  const targets = [];
-  const add = (jid) => {
-    if (jid && !targets.includes(jid)) targets.push(jid);
-  };
-
   // Prefer JIDs learned when Mor already wrote to the business WhatsApp
-  for (const jid of managerJids) add(jid);
+  const lookup = await lookupOnWhatsApp(sock, FORWARD_PHONE, 'onWhatsApp(FORWARD_TO) failed');
+  return collectTargets({
+    learned: [...managerJids],
+    mappedLid: lidFromMapping(sock),
+    lookup,
+    pnJid: FORWARD_JID,
+    extra: [resolvedForwardJid],
+  });
+}
 
-  const mappedLid = lidFromMapping(sock);
-  add(mappedLid);
-
-  try {
-    const results = await sock.onWhatsApp(FORWARD_PHONE);
-    const hit = Array.isArray(results) ? results.find((r) => r?.exists) : null;
-    if (hit?.lid) add(String(hit.lid).endsWith('@lid') ? hit.lid : `${hit.lid}@lid`);
-    if (hit?.jid) add(hit.jid);
-  } catch (e) {
-    console.warn('onWhatsApp(FORWARD_TO) failed', e?.message || e);
-  }
-
-  add(FORWARD_JID);
-  add(resolvedForwardJid);
-  return targets;
+/** LID / phone fallback for an explicit recipient. Does not include Mor's learned JIDs. */
+async function listPhoneTargets(sock, phone) {
+  const pnJid = `${phone}@s.whatsapp.net`;
+  const lookup = await lookupOnWhatsApp(sock, phone, 'onWhatsApp failed');
+  return collectTargets({
+    mappedLid: lidFromMapping(sock, pnJid),
+    lookup,
+    pnJid,
+  });
 }
 
 async function resolveForwardJid(sock) {
@@ -284,23 +299,39 @@ async function resolveForwardJid(sock) {
 }
 
 /** Try each candidate JID until WhatsApp accepts the send (PN often returns bad-request; LID works). */
+async function sendTrying(sock, targets, content, { remember = false } = {}) {
+  const result = await sendFirstAccepted(targets, (jid) => sock.sendMessage(jid, content), (jid, error) => {
+    console.warn(remember ? 'sendToManager failed for' : 'send failed for', jid, error?.message || error);
+  });
+  if (remember) {
+    resolvedForwardJid = result.jid;
+    await rememberManagerJid(result.jid);
+  }
+  return result;
+}
+
 async function sendToManager(sock, content) {
   const targets = await listForwardTargets(sock);
-  if (!targets.length) throw new Error('no_forward_targets');
+  const { sent } = await sendTrying(sock, targets, content, { remember: true });
+  return sent;
+}
 
-  let lastErr = null;
-  for (const jid of targets) {
-    try {
-      const sent = await sock.sendMessage(jid, content);
-      resolvedForwardJid = jid;
-      await rememberManagerJid(jid);
-      return sent;
-    } catch (e) {
-      lastErr = e;
-      console.warn('sendToManager failed for', jid, e?.message || e);
-    }
+async function deliverNotification(sock, message, to) {
+  const plan = deliveryMode(to, {
+    forwardPhone: FORWARD_PHONE,
+    forwardJid: FORWARD_JID,
+    managerJids: [...managerJids],
+    resolvedForwardJid,
+  });
+  if (plan.error) throw Object.assign(new Error(plan.error), { code: plan.error });
+
+  const content = { text: message };
+  if (plan.mode === 'manager') {
+    await sendToManager(sock, content);
+    return { jid: resolvedForwardJid };
   }
-  throw lastErr || new Error('sendToManager_exhausted');
+  const targets = plan.mode === 'direct' ? [plan.jid] : await listPhoneTargets(sock, plan.phone);
+  return sendTrying(sock, targets, content, { remember: false });
 }
 
 async function handleMessage(sock, msg, upsertType) {
@@ -565,17 +596,6 @@ async function start() {
 // HTTP: health check + QR page (protected by ADMIN_KEY)
 // ---------------------------------------------------------------------------
 
-async function readJson(req, limit = 20_000) {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > limit) throw new Error('payload too large');
-    chunks.push(chunk);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-}
-
 http
   .createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
@@ -586,7 +606,9 @@ http
         res.writeHead(code, { 'content-type': 'application/json' });
         res.end(JSON.stringify(body));
       };
-      if (req.headers.authorization !== `Bearer ${ADMIN_KEY}`) return json(401, { ok: false, reason: 'unauthorized' });
+      const auth = authorizeBearer(req.headers.authorization, ADMIN_KEY);
+      if (auth === 'unconfigured') return json(503, { ok: false, reason: 'admin_token_not_configured' });
+      if (auth !== 'ok') return json(401, { ok: false, reason: 'unauthorized' });
       if (!activeSock) return json(503, { ok: false, reason: 'whatsapp_not_connected' });
       try {
         const { text } = await readJson(req);
@@ -599,6 +621,26 @@ http
         noteEvent('notify_failed', { message: String(e?.message || e).slice(0, 160) });
         return json(500, { ok: false, reason: 'send_failed', detail: String(e?.message || e).slice(0, 160) });
       }
+    }
+
+    // Grok / other automations → WhatsApp: POST /admin/notify { message, to? }
+    // Authorization: Bearer <ADMIN_API_TOKEN>, or Bearer <ADMIN_KEY> when ADMIN_API_TOKEN is unset.
+    // Omitted `to` uses the same LID / learned-manager send path as customer forwards.
+    if (url.pathname === '/admin/notify') {
+      await handleAdminNotifyHttp(req, res, {
+        token: adminNotifyToken(),
+        isConnected: () => !!activeSock,
+        deliver: async ({ message, to }) => {
+          const { jid } = await deliverNotification(activeSock, message, to);
+          return jid;
+        },
+        onSent: (jid) => noteEvent('admin_notify_sent', { to: jid }),
+        onFailed: (detail) => {
+          console.error('admin notify failed', detail);
+          noteEvent('admin_notify_failed', { message: String(detail).slice(0, 160) });
+        },
+      });
+      return;
     }
 
     // Request / refresh 8-digit pairing code: GET /pair?key=ADMIN_KEY&phone=9725...
