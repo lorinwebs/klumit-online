@@ -20,8 +20,10 @@ Set these on the Railway service. Do not commit values.
 | `PORT` | no | HTTP port (default `3000`) |
 | `SHOPIFY_ADMIN_API_TOKEN` | for coupons | Same Admin token the site already uses on Vercel. Needs `read_discounts` and `write_discounts` |
 | `NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN` | for coupons | Same store domain the site already uses (`your-store` or `your-store.myshopify.com`) |
-| `COUPON_CAMPAIGN_MAX_ISSUED` | no | Cap on personal coupons for one campaign. Unset = unlimited. `10` = first 10 |
-| `COUPON_CAMPAIGN_ID` | no | Counter id for that cap (default `default`). Change it to start a fresh count |
+| `COUPON_CAMPAIGN_MAX_ISSUED` | no | Soft target for the running count (`3/10`, `11/10`). Unset = unlimited. Issuing does not stop at this number |
+| `COUPON_CAMPAIGN_ALERT_AT` | no | When the issued count hits this number, Mor gets one WhatsApp asking whether to raise the target. Default `8` |
+| `COUPON_CAMPAIGN_HARD_STOP` | no | `true` refuses new coupons once `COUPON_CAMPAIGN_MAX_ISSUED` is reached. Default `false` |
+| `COUPON_CAMPAIGN_ID` | no | Counter id (default `default`). Change it to start a fresh count |
 | `SHOPIFY_ADMIN_API_VERSION` | no | Admin API version for coupons (default `2026-10`) |
 | `FASHIONAI_WEBHOOK_URL` | with its secret | `POST` target when Mor's own message starts with `פאשן`, `fashion`, or `dmi`. Sent once |
 | `FASHIONAI_WEBHOOK_SECRET` | with its URL | Bearer token for that `POST`. Never written to logs. If either variable is missing, FashionAI is not called |
@@ -91,9 +93,9 @@ Customer messages, group chats, and echoes from the linked phone (`from_me` true
 
 A customer gets a code only after they ask for a discount, coupon, promo, or a better price (Hebrew or English). Other messages, including product questions, are only forwarded.
 
-The code looks like `לורין-קלומית-30`: the contact's first name, then `קלומית`, then the percent. It is 30% off, starts at the WhatsApp message, ends exactly 7 days later, and can be used once. It does not combine with other discounts. If a site-wide automatic discount is active and set to stack, the percent is lowered so the total cannot pass 30% (a 20% stacking sale becomes a 10% code). If that sale does not stack, the code stays 30% and replaces it instead of adding to it.
+The code looks like `LORIN-KLUMIT-30`: the contact's first name in uppercase English letters, then `KLUMIT`, then the percent. A Hebrew name is transliterated (`לורין` → `LORIN`, `מור` → `MOR`). The greeting still uses the name as it appears on the contact (`היי לורין`). The code is 30% off, starts at the WhatsApp message, ends exactly 7 days later, and can be used once. It does not combine with other discounts. If a site-wide automatic discount is active and set to stack, the percent is lowered so the total cannot pass 30% (a 20% stacking sale becomes a 10% code). If that sale does not stack, the code stays 30% and replaces it instead of adding to it.
 
-The customer reply is from צוות קלומית, says `תקף לשבוע`, and includes the exact expiry. It never uses the word בוט. Mor's WhatsApp gets a separate note that starts with `גרוק בוט:`. When `COUPON_CAMPAIGN_MAX_ISSUED` is set, that note includes the running count (`3/10`). After the cap, new customers get a short polite reply and no code. The same customer asking again within 7 days is reminded of the code they already have.
+The customer reply is from צוות קלומית, says `תקף לשבוע`, and includes the exact expiry. It never uses the word בוט. Mor's WhatsApp gets a separate note that starts with `גרוק בוט:`. When `COUPON_CAMPAIGN_MAX_ISSUED` is set, that note includes the running count (`3/10`, and past the target `11/10`). At 8 (or `COUPON_CAMPAIGN_ALERT_AT`) Mor also gets one note asking whether to raise the target. Coupons keep going out past the target unless `COUPON_CAMPAIGN_HARD_STOP=true`. The same customer asking again within 7 days is reminded of the code they already have.
 
 Issued codes are stored in Supabase table `klumit_whatsapp_coupons` (migration `supabase/migrations/create_klumit_whatsapp_coupons.sql`). Apply that migration before relying on the 7-day reminder across restarts.
 
