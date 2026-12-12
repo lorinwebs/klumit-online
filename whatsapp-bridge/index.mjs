@@ -76,6 +76,7 @@ async function rememberManagerJid(jid) {
 
 let currentQr = null;
 let pairingCode = null;
+let pairingCodeAt = 0; // Date.now() when code was issued — WhatsApp codes die in ~1 min
 let pairingError = null;
 let pairingInFlight = false;
 let pairingRequestedForSession = false;
@@ -83,10 +84,23 @@ let status = 'starting';
 let activeSock = null;
 let liveSock = null; // socket while connecting (needed for requestPairingCode before "open")
 
+const PAIRING_TTL_MS = 45_000;
+
+function pairingCodeAgeMs() {
+  return pairingCodeAt ? Date.now() - pairingCodeAt : Infinity;
+}
+
+function formatPairingCode(code) {
+  const clean = String(code || '').replace(/\W/g, '');
+  if (clean.length === 8) return `${clean.slice(0, 4)}-${clean.slice(4)}`;
+  return clean || String(code || '');
+}
+
 async function ensurePairingCode(sock, phone, { force = false } = {}) {
   if (!sock || sock.authState?.creds?.registered) return pairingCode;
   if (pairingInFlight) return pairingCode;
-  if (pairingCode && !force) return pairingCode;
+  const stale = pairingCodeAgeMs() > PAIRING_TTL_MS;
+  if (pairingCode && !force && !stale) return pairingCode;
 
   const number = normalizePhone(phone);
   if (!number || number.length < 10) {
@@ -99,8 +113,9 @@ async function ensurePairingCode(sock, phone, { force = false } = {}) {
   try {
     const code = await sock.requestPairingCode(number);
     pairingCode = typeof code === 'string' ? code : String(code);
+    pairingCodeAt = Date.now();
     status = 'waiting_for_pair';
-    console.log('pairing code ready for', number);
+    console.log('pairing code ready for', number, formatPairingCode(pairingCode));
     return pairingCode;
   } catch (e) {
     pairingError = String(e?.message || e).slice(0, 200);
@@ -113,6 +128,7 @@ async function ensurePairingCode(sock, phone, { force = false } = {}) {
 
 function clearPairingState() {
   pairingCode = null;
+  pairingCodeAt = 0;
   pairingError = null;
   pairingInFlight = false;
   pairingRequestedForSession = false;
@@ -366,12 +382,15 @@ async function start() {
     if (qr) {
       currentQr = qr;
       if (status !== 'waiting_for_pair') status = 'waiting_for_scan';
-      // Prefer 8-digit pairing code when PAIRING_PHONE is set (helps when QR linking is rate-limited)
-      if (DEFAULT_PAIRING_PHONE && !sock.authState.creds.registered && !pairingRequestedForSession) {
-        pairingRequestedForSession = true;
-        ensurePairingCode(sock, DEFAULT_PAIRING_PHONE).catch(() => {
-          pairingRequestedForSession = false;
-        });
+      // Pairing codes expire fast; refresh when first QR arrives or when the cached code is stale
+      if (DEFAULT_PAIRING_PHONE && !sock.authState.creds.registered) {
+        const needCode = !pairingRequestedForSession || pairingCodeAgeMs() > PAIRING_TTL_MS;
+        if (needCode && !pairingInFlight) {
+          pairingRequestedForSession = true;
+          ensurePairingCode(sock, DEFAULT_PAIRING_PHONE, { force: pairingCodeAgeMs() > PAIRING_TTL_MS }).catch(() => {
+            pairingRequestedForSession = false;
+          });
+        }
       }
     }
     if (connection === 'open') {
@@ -482,15 +501,37 @@ http
       if (status === 'connected') {
         body = '<h2>✅ מחובר לוואטסאפ</h2>';
       } else {
+        // Auto-refresh expired pairing codes so the page never shows a dead code
+        if (
+          liveSock &&
+          DEFAULT_PAIRING_PHONE &&
+          !liveSock.authState?.creds?.registered &&
+          pairingCode &&
+          pairingCodeAgeMs() > PAIRING_TTL_MS &&
+          !pairingInFlight
+        ) {
+          ensurePairingCode(liveSock, DEFAULT_PAIRING_PHONE, { force: true }).catch(() => {});
+        }
+
         const parts = [`<h2>סטטוס: ${status}</h2>`];
-        if (pairingCode) {
-          const pretty = pairingCode.replace(/(\d{4})(\d{4})/, '$1-$2');
+        const ageSec = pairingCode ? Math.round(pairingCodeAgeMs() / 1000) : null;
+        const codeExpired = pairingCode && pairingCodeAgeMs() > PAIRING_TTL_MS;
+        if (pairingCode && !codeExpired) {
+          const pretty = formatPairingCode(pairingCode);
+          const left = Math.max(0, Math.ceil((PAIRING_TTL_MS - pairingCodeAgeMs()) / 1000));
           parts.push(
             '<h2>קישור עם מספר טלפון</h2>',
             '<p>וואטסאפ ← מכשירים מקושרים ← קישור מכשיר ← <b>Link with phone number instead</b></p>',
+            '<p style="color:#b00020;font-weight:600">הזיני מיד — הקוד פג תוקף תוך כ־דקה</p>',
             `<p style="font-size:42px;letter-spacing:0.2em;font-weight:700;margin:24px 0">${pretty}</p>`,
-            `<p style="opacity:0.7">מספר לקישור: +${DEFAULT_PAIRING_PHONE || '—'}</p>`,
+            `<p style="opacity:0.7">נותרו ~${left} שנ׳ · גיל הקוד ${ageSec} שנ׳</p>`,
+            `<p style="opacity:0.7">חייבים להזין מהטלפון של +${DEFAULT_PAIRING_PHONE || '—'}</p>`,
             `<p><a href="/pair?key=${encodeURIComponent(ADMIN_KEY)}&force=1">רענון קוד</a></p>`
+          );
+        } else if (pairingCode && codeExpired) {
+          parts.push('<p>הקוד פג תוקף — מייצר קוד חדש…</p>');
+          parts.push(
+            `<p><a href="/pair?key=${encodeURIComponent(ADMIN_KEY)}&force=1">בקש קוד חדש עכשיו</a></p>`
           );
         } else if (pairingError) {
           parts.push(`<p style="color:#b00020">שגיאת pairing: ${pairingError}</p>`);
@@ -498,9 +539,9 @@ http
             `<p><a href="/pair?key=${encodeURIComponent(ADMIN_KEY)}&force=1">נסה שוב לייצר קוד</a></p>`
           );
         } else if (DEFAULT_PAIRING_PHONE) {
-          parts.push('<p>מייצר קוד קישור בן 8 ספרות…</p>');
+          parts.push('<p>מייצר קוד קישור…</p>');
           parts.push(
-            `<p><a href="/pair?key=${encodeURIComponent(ADMIN_KEY)}">בקש קוד עכשיו</a></p>`
+            `<p><a href="/pair?key=${encodeURIComponent(ADMIN_KEY)}&force=1">בקש קוד עכשיו</a></p>`
           );
         }
         if (currentQr) {
@@ -515,7 +556,7 @@ http
         body = parts.join('');
       }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end(`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="5"><title>Klumit WhatsApp</title></head><body style="font-family:sans-serif;text-align:center;padding:24px">${body}</body></html>`);
+      res.end(`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="3"><title>Klumit WhatsApp</title></head><body style="font-family:sans-serif;text-align:center;padding:24px">${body}</body></html>`);
       return;
     }
 
