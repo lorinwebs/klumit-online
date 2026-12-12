@@ -18,6 +18,11 @@ Set these on the Railway service. Do not commit values.
 | `PAIRING_PHONE` | no | Business number used for the 8-digit pairing code |
 | `AUTH_DIR` | no | Baileys auth files (default `./auth`) |
 | `PORT` | no | HTTP port (default `3000`) |
+| `SHOPIFY_ADMIN_API_TOKEN` | for coupons | Same Admin token the site already uses on Vercel. Needs `read_discounts` and `write_discounts` |
+| `NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN` | for coupons | Same store domain the site already uses (`your-store` or `your-store.myshopify.com`) |
+| `COUPON_CAMPAIGN_MAX_ISSUED` | no | Cap on personal coupons for one campaign. Unset = unlimited. `10` = first 10 |
+| `COUPON_CAMPAIGN_ID` | no | Counter id for that cap (default `default`). Change it to start a fresh count |
+| `SHOPIFY_ADMIN_API_VERSION` | no | Admin API version for coupons (default `2026-10`) |
 
 The process exits on startup if `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `ADMIN_KEY` is missing. `POST /admin/notify` itself returns **503** if the bearer it would check is empty, and **401** if the header does not match. Comparison is constant-time.
 
@@ -52,6 +57,16 @@ curl -sS -X POST "$WHATSAPP_BRIDGE_URL/admin/notify" \
   -H "Content-Type: application/json" \
   -d "{\"message\":\"הסטורי פורסם\",\"to\":\"$FORWARD_TO\"}"
 ```
+
+## Personal coupons
+
+A customer gets a code only after they ask for a discount, coupon, promo, or a better price (Hebrew or English). Other messages, including product questions, are only forwarded.
+
+The code looks like `לורין-קלומית-30`: the contact's first name, then `קלומית`, then the percent. It is 30% off, starts at the WhatsApp message, ends exactly 7 days later, and can be used once. It does not combine with other discounts. If a site-wide automatic discount is active and set to stack, the percent is lowered so the total cannot pass 30% (a 20% stacking sale becomes a 10% code). If that sale does not stack, the code stays 30% and replaces it instead of adding to it.
+
+The customer reply is from צוות קלומית, says `תקף לשבוע`, and includes the exact expiry. It never uses the word בוט. Mor's WhatsApp gets a separate note that starts with `גרוק בוט:`. When `COUPON_CAMPAIGN_MAX_ISSUED` is set, that note includes the running count (`3/10`). After the cap, new customers get a short polite reply and no code. The same customer asking again within 7 days is reminded of the code they already have.
+
+Issued codes are stored in Supabase table `klumit_whatsapp_coupons` (migration `supabase/migrations/create_klumit_whatsapp_coupons.sql`). Apply that migration before relying on the 7-day reminder across restarts.
 
 ## Other routes
 
