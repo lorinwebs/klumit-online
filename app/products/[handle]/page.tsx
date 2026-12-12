@@ -9,6 +9,7 @@ import ProductBrowseLinks from '@/components/seo/ProductBrowseLinks';
 import { CATEGORY_PAGES, SUBCATEGORY_PAGES, type SubcategoryPage } from '@/lib/category-pages';
 import { brandPageForVendor, brandPath } from '@/lib/brand-pages';
 import { SITE_URL, generateProductJsonLd, generateBreadcrumbJsonLd } from '@/lib/seo';
+import { productSeoOverride } from '@/lib/product-seo';
 import { isProductSoldOut } from '@/lib/product-availability';
 import { isDevOnlyProductHidden } from '@/lib/dev-only-products';
 import { matchesCatalogCategory } from '@/lib/product-search';
@@ -117,19 +118,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const product = productData.product;
     const price = parseFloat(product.priceRange.minVariantPrice.amount).toFixed(0);
     const image = product.images.edges[0]?.node.url;
-    
+    const seo = productSeoOverride(handle);
+
     const description =
+      seo?.description ||
       product.description?.slice(0, 160) ||
       `${product.title} - תיק יוקרתי מאיטליה. מחיר: ₪${price}. משלוח חינם מעל 500₪.`;
+    const title = seo?.title || product.title;
+    const ogTitle = seo?.title || `${product.title} | קלומית`;
 
     return {
-      title: product.title,
+      title: { absolute: title },
       description,
       alternates: {
         canonical: `https://www.klumit-online.co.il/products/${handle}`,
       },
       openGraph: {
-        title: `${product.title} | קלומית`,
+        title: ogTitle,
         description,
         type: 'website',
         locale: 'he_IL',
@@ -139,7 +144,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       },
       twitter: {
         card: 'summary_large_image',
-        title: `${product.title} | קלומית`,
+        title: ogTitle,
         description,
         images: image ? [image] : [],
       },

@@ -104,6 +104,8 @@ export interface CheckoutLineInput {
 }
 
 export interface OrderSummaryItem {
+  /** Shopify ProductVariant GID when available — used as GA4 item_id */
+  id?: string;
   title: string;
   variantTitle: string | null;
   quantity: number;
@@ -168,6 +170,7 @@ const DRAFT_ORDER_FIELDS = `
         variantTitle
         originalUnitPriceSet ${MONEY}
         image { url }
+        variant { id }
       }
     }
   }
@@ -191,6 +194,7 @@ interface DraftOrderNode {
         variantTitle: string | null;
         originalUnitPriceSet: { shopMoney: { amount: string } };
         image: { url: string } | null;
+        variant: { id: string } | null;
       };
     }>;
   };
@@ -217,6 +221,7 @@ function toSummary(node: DraftOrderNode): DraftOrderSummary {
     discount: Number(node.totalDiscountsSet.shopMoney.amount),
     total: Number(node.totalPriceSet.shopMoney.amount),
     items: node.lineItems.edges.map(({ node: line }) => ({
+      id: line.variant?.id,
       title: line.title,
       variantTitle: line.variantTitle && line.variantTitle !== 'Default Title' ? line.variantTitle : null,
       quantity: line.quantity,

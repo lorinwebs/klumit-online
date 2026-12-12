@@ -70,7 +70,18 @@ export default async function CategoryLandingPage({ category }: { category: Prod
           title={page.guideTitle}
           sections={page.sections}
           faq={page.faq}
-          links={siteGuideLinks(page.path)}
+          links={[
+            ...(category === 'wallets'
+              ? [
+                  { href: '/men', label: 'ארנקים ותיקים לגבר' },
+                  {
+                    href: '/products/ארנק-גבר-קטן-מעור-עם-חלון-תעודה-ותא-מטבעות',
+                    label: 'ארנק עור קטן לגבר',
+                  },
+                ]
+              : []),
+            ...siteGuideLinks(page.path),
+          ]}
         />
       </main>
       <Footer />

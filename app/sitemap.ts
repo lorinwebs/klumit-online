@@ -3,7 +3,7 @@ import { BRAND_PAGES, brandPath } from '@/lib/brand-pages';
 import { CATEGORY_PAGES, MIN_SUBCATEGORY_PRODUCTS, SUBCATEGORY_PAGES } from '@/lib/category-pages';
 import { SITE_URL } from '@/lib/seo';
 import { shopifyClient } from '@/lib/shopify';
-import { fetchCatalogProducts, filterSubcategoryProducts, hasSaleProducts } from '@/lib/products-server';
+import { fetchCatalogProducts, filterSubcategoryProducts } from '@/lib/products-server';
 import { coverAbsoluteUrl, getArticleCover } from '@/lib/blog-covers';
 
 export const revalidate = 60;
@@ -71,7 +71,6 @@ async function fetchAllProductHandles(): Promise<SitemapProduct[]> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const hasSale = await hasSaleProducts();
   const inStock = await fetchCatalogProducts('all');
   const subcategoryPages = SUBCATEGORY_PAGES.filter(
     (page) => filterSubcategoryProducts(inStock, page).length >= MIN_SUBCATEGORY_PRODUCTS
@@ -108,22 +107,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly' as const,
       priority: 0.8,
     })),
-    {
-      url: `${BASE_URL}/products?tab=ss26`,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
-      priority: 0.9,
-    },
-    ...(hasSale
-      ? [
-          {
-            url: `${BASE_URL}/products?tab=sale`,
-            lastModified: new Date(),
-            changeFrequency: 'daily' as const,
-            priority: 0.9,
-          },
-        ]
-      : []),
+    // Filtered /products?tab=… URLs are intentionally omitted — they canonicalize to /products.
     {
       url: `${BASE_URL}/about`,
       lastModified: new Date(),

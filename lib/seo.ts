@@ -47,8 +47,12 @@ export function generateProductJsonLd(product: ProductSchemaInput) {
 
   // Price valid until end of next year — keeps Offer eligible for rich results.
   const priceValidUntil = onSale
-    ? SITE_PROMOTION.endsAt.slice(0, 10)
-    : `${new Date().getFullYear() + 1}-12-31`;
+    ? SITE_PROMOTION.endsAt
+    : `${new Date().getFullYear() + 1}-12-31T23:59:59+02:00`;
+  // Start of the current price window (sale start, or Jan 1 of this year as a stable fallback)
+  const validFrom = onSale
+    ? SITE_PROMOTION.startsAt
+    : `${new Date().getFullYear()}-01-01T00:00:00+02:00`;
 
   return {
     '@context': 'https://schema.org',
@@ -63,12 +67,20 @@ export function generateProductJsonLd(product: ProductSchemaInput) {
     },
     ...(product.sku && { sku: product.sku }),
     ...(materialValue && { material: materialValue }),
-    category,
+    category: [
+      category.label,
+      {
+        '@type': 'CategoryCode',
+        inCodeSet: 'https://www.google.com/basepages/producttype/taxonomy-with-ids.en-US.txt',
+        codeValue: category.gpc,
+      },
+    ],
     offers: {
       '@type': 'Offer',
       url: productUrl(product.handle),
       priceCurrency: product.currency || 'ILS',
       price: price.toFixed(2),
+      validFrom,
       priceValidUntil,
       availability: product.available
         ? 'https://schema.org/InStock'
@@ -233,18 +245,34 @@ export function generateBlogJsonLd(articles: Array<{ title: string; handle: stri
   };
 }
 
-function detectCategory(productType: string, title: string): string {
+/** Custom Hebrew label + Google Product Category path for merchant listings. */
+function detectCategory(
+  productType: string,
+  title: string
+): { label: string; gpc: string } {
   const type = productType.toLowerCase();
   const t = title.toLowerCase();
 
-  if (type.includes('bag') || type.includes('תיק') || t.includes('bag') || t.includes('תיק')) {
-    return 'תיקים';
+  if (type.includes('wallet') || type.includes('ארנק') || t.includes('wallet') || t.includes('ארנק') || t.includes('מחזיק כרטיס')) {
+    return {
+      label: 'ארנקים',
+      gpc: 'Apparel & Accessories > Handbags, Wallets & Cases > Wallets & Money Clips',
+    };
   }
   if (type.includes('belt') || type.includes('חגור') || t.includes('belt') || t.includes('חגור')) {
-    return 'חגורות';
+    return {
+      label: 'חגורות',
+      gpc: 'Apparel & Accessories > Clothing Accessories > Belts',
+    };
   }
-  if (type.includes('wallet') || type.includes('ארנק') || t.includes('wallet') || t.includes('ארנק')) {
-    return 'ארנקים';
+  if (type.includes('bag') || type.includes('תיק') || t.includes('bag') || t.includes('תיק')) {
+    return {
+      label: 'תיקים',
+      gpc: 'Apparel & Accessories > Handbags, Wallets & Cases > Handbags',
+    };
   }
-  return 'אביזרי אופנה';
+  return {
+    label: 'אביזרי אופנה',
+    gpc: 'Apparel & Accessories > Handbags, Wallets & Cases',
+  };
 }

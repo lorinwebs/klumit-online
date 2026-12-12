@@ -4,11 +4,11 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   // A plain string here would drop the root template, leaving product titles without the brand
   title: {
-    default: 'תיקים יוקרתיים מאיטליה | קלומית - Klumit',
-    template: '%s | קלומית - Klumit',
+    default: 'תיקים וארנקי עור איטלקיים | קלומית',
+    template: '%s | קלומית',
   },
   description:
-    'קולקציית תיקים יוקרתיים מאיטליה - RENATO ANGI ו-CARLINO GROUP. תיקים, תיקי גב, תיקי צד וחגורות. משלוח חינם מעל 500₪.',
+    'תיקים וארנקי עור איטלקיים מ-Renato Angi, Mario Valentino ועוד. משלוח מהיום למחר, חינם מעל ₪500.',
 };
 
 export default function ProductsLayout({

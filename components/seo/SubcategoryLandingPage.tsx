@@ -117,6 +117,19 @@ export default async function SubcategoryLandingPage({ page }: { page: Subcatego
               </p>
             ))}
           </div>
+          {page.featuredLinks && page.featuredLinks.length > 0 && (
+            <nav aria-label="קישורים מומלצים" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+              {page.featuredLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="text-[14px] text-stone-dark underline underline-offset-4 decoration-sand-dark transition-colors duration-300 hover:text-espresso"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
+          )}
           <p className="mt-4 text-[11px] uppercase tracking-[0.14em] text-black/40">{products.length} מוצרים</p>
           <SubcategoryLinks currentPath={page.path} />
         </div>

@@ -13,36 +13,36 @@ const TAB_META: Record<
   { title: string; description: string; canonical: string }
 > = {
   all: {
-    title: 'קטלוג מוצרים | קלומית - Klumit',
+    title: 'תיקים וארנקי עור איטלקיים | קלומית',
     description:
-      'כל הקולקציה של קלומית — תיקים, חגורות וארנקים מאיטליה. רוב הדגמים של Renato Angi עשויים מעור איטלקי אמיתי.',
+      'קטלוג תיקים, ארנקי עור וחגורות מאיטליה — Renato Angi, Mario Valentino ועוד. משלוח מהיום למחר, חינם מעל ₪500.',
     canonical: 'https://www.klumit-online.co.il/products',
   },
-  // Filtered views (?tab=bags&vendor=…) stay here; the plain category lives at its own URL
+  // Filtered views stay on /products?tab=… but always canonicalize to /products
   bags: {
-    title: 'תיקים | קלומית - Klumit',
+    title: 'תיקים מעור איטלקי לנשים ולגברים | קלומית',
     description: 'תיקים יוקרתיים מאיטליה — רוב הדגמים של Renato Angi מעור איטלקי אמיתי, ומותגים נוספים.',
-    canonical: 'https://www.klumit-online.co.il/bags',
+    canonical: 'https://www.klumit-online.co.il/products',
   },
   belts: {
-    title: 'חגורות | קלומית - Klumit',
+    title: 'חגורות איטלקיות לנשים | קלומית',
     description: 'חגורות איטלקיות מקלומית — עיצוב קלאסי ואיכות פרימיום.',
-    canonical: 'https://www.klumit-online.co.il/belts',
+    canonical: 'https://www.klumit-online.co.il/products',
   },
   wallets: {
-    title: 'ארנקים | קלומית - Klumit',
-    description: 'ארנקים מעור עם מפרט ומידות מלאים — קלומית.',
-    canonical: 'https://www.klumit-online.co.il/wallets',
+    title: 'ארנקי עור איטלקיים לנשים ולגברים | קלומית',
+    description: 'ארנקי עור ומחזיקי כרטיסים מאיטליה — קלומית.',
+    canonical: 'https://www.klumit-online.co.il/products',
   },
   ss26: {
-    title: 'סתיו-חורף 26/27 | קלומית - Klumit',
+    title: 'סתיו-חורף 26/27 | קלומית',
     description: 'קולקציית הסתיו-חורף 26/27 — עיצובים חדשים מאיטליה.',
-    canonical: 'https://www.klumit-online.co.il/products?tab=ss26',
+    canonical: 'https://www.klumit-online.co.il/products',
   },
   sale: {
-    title: 'סייל | קלומית - Klumit',
-    description: 'מבצעים והנחות על תיקים ופריטי אופנה נבחרים בקלומית.',
-    canonical: 'https://www.klumit-online.co.il/products?tab=sale',
+    title: 'סייל על תיקים וארנקים | קלומית',
+    description: 'מבצעים והנחות על תיקים וארנקי עור איטלקיים בקלומית.',
+    canonical: 'https://www.klumit-online.co.il/products',
   },
 };
 

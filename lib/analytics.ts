@@ -35,13 +35,27 @@ export interface PurchaseData {
   /** Amount charged, including shipping and after discounts */
   total: number;
   currency?: string;
-  items: Array<{ name: string; price: number; quantity: number }>;
+  items: Array<{
+    id?: string;
+    name: string;
+    price: number;
+    quantity: number;
+    category?: string;
+  }>;
 }
 
 // Helper to send events to GA4
 function sendEvent(eventName: string, params?: Record<string, any>): void {
-  if (typeof window === 'undefined' || !(window as any).gtag) return;
-  (window as any).gtag('event', eventName, params);
+  if (typeof window === 'undefined') return;
+  const w = window as any;
+  // Ensure dataLayer exists even before the lazy GTM/gtag script hydrates
+  w.dataLayer = w.dataLayer || [];
+  if (typeof w.gtag === 'function') {
+    w.gtag('event', eventName, params);
+  } else {
+    // Same shape gtag would push — GTM can still pick it up once loaded
+    w.dataLayer.push({ event: eventName, ...params });
+  }
 }
 
 function capturePostHogEvent(eventName: string, properties?: Record<string, unknown>): void {
@@ -233,6 +247,37 @@ async function trackVisitToTelegram(pagePath: string, pageTitle: string): Promis
   }
 }
 
+/** Answer-engine hosts that send organic referral traffic (AEO). */
+const AEO_REFERRERS: Array<{ host: string; source: string; pathPrefix?: string }> = [
+  { host: 'chatgpt.com', source: 'chatgpt' },
+  { host: 'chat.openai.com', source: 'chatgpt' },
+  { host: 'perplexity.ai', source: 'perplexity' },
+  { host: 'gemini.google.com', source: 'gemini' },
+  { host: 'copilot.microsoft.com', source: 'copilot' },
+  { host: 'bing.com', source: 'copilot', pathPrefix: '/chat' },
+  { host: 'claude.ai', source: 'claude' },
+  { host: 'you.com', source: 'you' },
+];
+
+function detectAeoReferrer(): { source: string; host: string } | null {
+  if (typeof document === 'undefined') return null;
+  const raw = document.referrer;
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.replace(/^www\./, '');
+    for (const entry of AEO_REFERRERS) {
+      const hostMatch = host === entry.host || host.endsWith(`.${entry.host}`);
+      if (!hostMatch) continue;
+      if (entry.pathPrefix && !url.pathname.startsWith(entry.pathPrefix)) continue;
+      return { source: entry.source, host };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /**
  * Page View - קרא בכל מעבר דף
  */
@@ -246,6 +291,22 @@ export function trackPageView(path?: string, title?: string): void {
   // Google Analytics and the Meta pixels count page views themselves (set up in
   // Tag Manager), on the first load and on every move between pages. Sending one
   // from here as well counted each page twice.
+
+  // AEO: once per tab session, report when an answer engine sent the visitor
+  try {
+    const aeo = detectAeoReferrer();
+    if (aeo && !sessionStorage.getItem('klumit.aeo.referral.tracked')) {
+      sessionStorage.setItem('klumit.aeo.referral.tracked', aeo.source);
+      capturePostHogEvent('aeo_referral', {
+        aeo_source: aeo.source,
+        referrer_host: aeo.host,
+        landing_path: pagePath,
+        landing_title: pageTitle,
+      });
+    }
+  } catch {
+    // sessionStorage unavailable — skip without breaking the page
+  }
 
   // Telegram visit tracking
   updatePageHistory(pagePath, pageTitle);
@@ -463,8 +524,8 @@ function whenLoaded(globalName: 'fbq' | 'gtag', send: () => void, waitedMs = 0):
 }
 
 /**
- * Purchase - כשהתשלום אושר (דף התודה)
- * PostHog gets this server-side as `order_paid` from the Shopify orders webhook.
+ * Purchase - כשהתשלום אושר (דף התודה /checkout/success)
+ * PostHog also gets this server-side as `order_paid` from the Shopify orders webhook.
  */
 export function trackPurchase(order: PurchaseData): void {
   if (typeof window === 'undefined') return;
@@ -473,25 +534,43 @@ export function trackPurchase(order: PurchaseData): void {
   const storageKey = `klumit.purchase.tracked.${order.orderRef}`;
   try {
     if (localStorage.getItem(storageKey)) return;
-    localStorage.setItem(storageKey, '1');
   } catch {
     // storage unavailable – report anyway
   }
 
   const currency = order.currency || 'ILS';
+  const transactionId = order.orderName || order.orderRef;
+  const items = order.items.map((item) => ({
+    item_id: item.id || item.name,
+    item_name: item.name,
+    price: item.price,
+    quantity: item.quantity,
+    ...(item.category ? { item_category: item.category } : {}),
+  }));
+  const purchaseParams = {
+    transaction_id: transactionId,
+    currency,
+    value: order.total,
+    items,
+  };
 
-  // Google Analytics
+  const markTracked = () => {
+    try {
+      localStorage.setItem(storageKey, '1');
+    } catch {
+      // ignore
+    }
+  };
+
+  // Fire immediately into dataLayer (works before gtag hydrates), then again via gtag
+  const w = window as any;
+  w.dataLayer = w.dataLayer || [];
+  w.dataLayer.push({ ecommerce: null });
+  w.dataLayer.push({ event: 'purchase', ecommerce: purchaseParams, ...purchaseParams });
+  markTracked();
+
   whenLoaded('gtag', () => {
-    sendEvent('purchase', {
-      transaction_id: order.orderName || order.orderRef,
-      currency,
-      value: order.total,
-      items: order.items.map(item => ({
-        item_name: item.name,
-        price: item.price,
-        quantity: item.quantity,
-      })),
-    });
+    sendEvent('purchase', purchaseParams);
   });
 
   // Meta Pixel - Purchase
@@ -499,6 +578,8 @@ export function trackPurchase(order: PurchaseData): void {
     sendMetaPixelEvent('Purchase', {
       value: order.total,
       currency,
+      content_ids: items.map((item) => String(item.item_id)),
+      content_type: 'product',
       num_items: order.items.reduce((sum, item) => sum + item.quantity, 0),
     });
   });

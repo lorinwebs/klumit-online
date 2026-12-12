@@ -9,6 +9,7 @@ import { SITE_URL, generateArticleJsonLd, generateBreadcrumbJsonLd, generateFaqJ
 import { shopifyClient } from '@/lib/shopify';
 import { getArticleCover, coverAbsoluteUrl } from '@/lib/blog-covers';
 import { extractArticleFaq } from '@/lib/article-faq';
+import { articleSeoOverride } from '@/lib/article-seo';
 
 // Must be a numeric literal for Next.js segment config static analysis
 export const revalidate = 60;
@@ -100,16 +101,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   const cover = getArticleCover(article);
+  const seo = articleSeoOverride(handle);
+  const title = seo?.title || `${article.title} | המגזין - קלומית`;
+  const description =
+    seo?.description || article.excerpt?.slice(0, 160) || `${article.title} - מגזין קלומית`;
 
   return {
-    title: { absolute: `${article.title} | המגזין - קלומית` },
-    description: article.excerpt?.slice(0, 160) || `${article.title} - מגזין קלומית`,
+    title: { absolute: title },
+    description,
     alternates: {
       canonical: `https://www.klumit-online.co.il/blog/${handle}`,
     },
     openGraph: {
-      title: article.title,
-      description: article.excerpt || undefined,
+      title: seo?.title || article.title,
+      description: seo?.description || article.excerpt || undefined,
       type: 'article',
       url: `https://www.klumit-online.co.il/blog/${handle}`,
       images: cover ? [{ url: coverAbsoluteUrl(cover), alt: article.title }] : [],
@@ -244,6 +249,20 @@ export default async function BlogPostPage({ params }: PageProps) {
             dir="rtl"
             dangerouslySetInnerHTML={{ __html: article.contentHtml }}
           />
+
+          {rawHandle === 'mario-valentino-or-valentino-garavani' && (
+            <aside className="mt-10 border border-sand bg-cream-deep px-5 py-6 md:px-8">
+              <p className="text-[15px] leading-relaxed text-stone-dark">
+                כל הפריטים עם השם Valentino אצלנו הם של מריו ולנטינו — בלי קשר לוולנטינו גאראווני.
+              </p>
+              <Link
+                href="/brands/mario-valentino"
+                className="mt-3 inline-block text-sm font-medium text-terracotta underline underline-offset-4 hover:text-terracotta-dark"
+              >
+                לקולקציית מריו ולנטינו בקלומית
+              </Link>
+            </aside>
+          )}
 
           {/* Back link */}
           <div className="mt-12 pt-8 border-t border-sand">

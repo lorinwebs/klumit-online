@@ -21,7 +21,14 @@ interface StatusResponse {
   orderName?: string | null;
   total?: number;
   currency?: string;
-  items?: Array<{ title: string; variantTitle: string | null; quantity: number; unitPrice: number; image: string | null }>;
+  items?: Array<{
+    id?: string;
+    title: string;
+    variantTitle: string | null;
+    quantity: number;
+    unitPrice: number;
+    image: string | null;
+  }>;
   deliveryMethod?: DeliveryMethod;
   /** YYYY-MM-DD, present once the order is paid */
   estimatedDeliveryDate?: string | null;
@@ -32,6 +39,22 @@ const POLL_INTERVAL_MS = 2500;
 const POLL_TIMEOUT_MS = 90_000;
 const WHATSAPP = 'https://wa.me/972549903139';
 
+function reportPurchase(orderRef: string, data: StatusResponse) {
+  if (typeof data.total !== 'number') return;
+  trackPurchase({
+    orderRef,
+    orderName: data.orderName || data.draftName || null,
+    total: data.total,
+    currency: data.currency || 'ILS',
+    items: (data.items ?? []).map((item) => ({
+      id: item.id,
+      name: item.title,
+      price: item.unitPrice,
+      quantity: item.quantity,
+    })),
+  });
+}
+
 function SuccessPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -41,6 +64,7 @@ function SuccessPageInner() {
   const [phase, setPhase] = useState<'verifying' | 'paid' | 'delayed' | 'invalid'>('verifying');
   const startedAt = useRef<number | null>(null);
   const cleared = useRef(false);
+  const latestStatus = useRef<StatusResponse | null>(null);
 
   const ref = searchParams.get('ref') || '';
   const sig = searchParams.get('sig') || '';
@@ -86,21 +110,10 @@ function SuccessPageInner() {
         }
 
         setStatus(data);
+        latestStatus.current = data;
         if (data.state === 'paid') {
           setPhase('paid');
-          if (typeof data.total === 'number') {
-            trackPurchase({
-              orderRef: activeRef,
-              orderName: data.orderName,
-              total: data.total,
-              currency: data.currency,
-              items: (data.items ?? []).map((item) => ({
-                name: item.title,
-                price: item.unitPrice,
-                quantity: item.quantity,
-              })),
-            });
-          }
+          reportPurchase(activeRef, data);
           return;
         }
       } catch {
@@ -109,6 +122,10 @@ function SuccessPageInner() {
 
       if (Date.now() - pollingStarted > POLL_TIMEOUT_MS) {
         setPhase('delayed');
+        // Grow already charged; if Shopify is slow to complete the draft, still report the purchase
+        if (latestStatus.current) {
+          reportPurchase(activeRef, latestStatus.current);
+        }
         return;
       }
       timer = setTimeout(poll, POLL_INTERVAL_MS);
