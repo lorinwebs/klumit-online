@@ -30,7 +30,7 @@ Set these on the Railway service. Do not commit values.
 | `KLUMIT_BOT_WEBHOOK_URL` | with its secret | `POST` target for Mor's other messages (approvals and instructions) |
 | `KLUMIT_BOT_WEBHOOK_SECRET` | with its URL | Bearer token for that `POST`. If either variable is missing, the Klumit bot is not called |
 
-The process exits on startup if `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `ADMIN_KEY` is missing. `POST /admin/notify` itself returns **503** if the bearer it would check is empty, and **401** if the header does not match. Comparison is constant-time.
+The process exits on startup if `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `ADMIN_KEY` is missing. A Baileys decrypt or retry failure (`SessionError`, `MessageCounterError`, or an internal `bad-request` 400 from `sendRetryRequest` / `sendPeerDataOperationMessage`, including undecryptable `fromMe` and `@lid` messages) is logged and does not exit, so the bridge keeps forwarding and can reconnect. Any other unhandled error still exits. `POST /admin/notify` itself returns **503** if the bearer it would check is empty, and **401** if the header does not match. Comparison is constant-time.
 
 ## `POST /admin/notify`
 

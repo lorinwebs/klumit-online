@@ -27,6 +27,7 @@ import { handlePersonalCouponMessage } from './coupon-flow.mjs';
 import { createSupabaseCouponStore } from './coupon-store.mjs';
 import { MOR_FORWARD_PHONE, isMorInbound } from './fashion-command.mjs';
 import { dispatchMorWhatsAppWebhook } from './mor-webhook.mjs';
+import { installProcessGuard } from './process-guard.mjs';
 import { createShopifyDiscountClient } from './shopify-discount.mjs';
 
 const {
@@ -44,6 +45,9 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !ADMIN_KEY) {
   console.error('Missing env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_KEY are required');
   process.exit(1);
 }
+
+// Baileys decrypt retries reject off our promise chain. Stay up for those; still exit on anything else.
+installProcessGuard();
 
 const TABLE = 'klumit_whatsapp_messages';
 const BUCKET = 'klumit-whatsapp-media';
