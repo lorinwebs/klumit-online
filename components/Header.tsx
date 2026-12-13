@@ -16,7 +16,7 @@ const BRANDS = [
   { name: 'Renato Angi', logo: '/brands/renato-angi.svg', vendor: 'renato', href: '/brands/renato-angi' },
   { name: 'Biasia', logo: '/brands/biasia.jpg', vendor: 'biasia', href: '/products?tab=all&vendor=biasia' },
   // Lowercase script reads smaller at equal height — scale it up to match visual weight
-  { name: 'ByByblos', logo: '/brands/bybyblos.png', vendor: 'byblos', href: '/products?tab=all&vendor=byblos', logoClass: 'h-10 w-auto max-w-[200px] object-contain scale-110' },
+  { name: 'Byblos', logo: '/brands/bybyblos.png', vendor: 'byblos', href: '/products?tab=all&vendor=byblos', logoClass: 'h-10 w-auto max-w-[200px] object-contain scale-110' },
 ];
 
 /** Rotating announcement slides: promo ↔ brand, switching every 5s */
@@ -31,7 +31,7 @@ const ANNOUNCEMENT_SLIDES: Array<
   { type: 'promo' },
   { type: 'brand', name: 'Biasia', href: '/products?tab=all&vendor=biasia' },
   { type: 'promo' },
-  { type: 'brand', name: 'ByByblos', href: '/products?tab=all&vendor=byblos' },
+  { type: 'brand', name: 'Byblos', href: '/products?tab=all&vendor=byblos' },
 ];
 
 export default function Header() {
