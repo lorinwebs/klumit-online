@@ -35,6 +35,8 @@ interface MytheresaGridProps {
   collectionHandle?: string;
   /** Hebrew H1 that replaces the catalog label (the other languages keep the translated label) */
   heading?: string;
+  /** Hebrew intro under the H1 (the other languages keep the short catalog line) */
+  intro?: string;
   /** Shown under the heading, e.g. links to sub-category pages */
   subnav?: ReactNode;
 }
@@ -67,6 +69,7 @@ export default function MytheresaGrid({
   initialProducts,
   collectionHandle,
   heading,
+  intro,
   subnav,
 }: MytheresaGridProps) {
   const { t, language } = useLanguage();
@@ -333,6 +336,7 @@ export default function MytheresaGrid({
 
   const catalogIntro = (() => {
     if (searchQuery?.trim()) return null;
+    if (intro && language === 'he') return intro;
     if (category === 'bags') return t('products.categoryIntroBags');
     if (category === 'belts') return t('products.categoryIntroBelts');
     if (category === 'wallets') return t('products.categoryIntroWallets');
@@ -352,7 +356,13 @@ export default function MytheresaGrid({
             {catalogHeading}
           </h1>
           {catalogIntro ? (
-            <p className="mt-2 text-sm font-light text-black/60 max-w-2xl mx-auto md:mx-0 leading-relaxed">
+            <p
+              className={
+                intro && language === 'he'
+                  ? 'mx-auto mt-4 max-w-2xl text-[15px] leading-relaxed text-stone-dark md:mx-0'
+                  : 'mx-auto mt-2 max-w-2xl text-sm font-light leading-relaxed text-black/60 md:mx-0'
+              }
+            >
               {catalogIntro}
             </p>
           ) : null}

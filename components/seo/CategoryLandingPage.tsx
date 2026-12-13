@@ -64,6 +64,7 @@ export default async function CategoryLandingPage({ category }: { category: Prod
           showViewAll={false}
           initialProducts={products}
           heading={page.heading}
+          intro={page.intro}
           subnav={<SubcategoryLinks pages={subpages} className="justify-center md:justify-start" />}
         />
         <SeoGuide
@@ -73,7 +74,7 @@ export default async function CategoryLandingPage({ category }: { category: Prod
           links={[
             ...(category === 'wallets'
               ? [
-                  { href: '/men', label: 'ארנקים ותיקים לגבר' },
+                  { href: '/men', label: 'תיקים וארנקים לגבר' },
                   {
                     href: '/products/ארנק-גבר-קטן-מעור-עם-חלון-תעודה-ותא-מטבעות',
                     label: 'ארנק עור קטן לגבר',

@@ -10,6 +10,8 @@ export interface GuidePick {
 export interface GuideSection {
   heading: string;
   paragraphs: string[];
+  /** A short link under the paragraphs, for a related catalog page */
+  links?: Array<{ href: string; label: string }>;
 }
 
 export interface BuyingGuide {
@@ -93,7 +95,7 @@ export const BUYING_GUIDES: BuyingGuide[] = [
       },
       {
         href: '/wallets',
-        label: 'כל הארנקים',
+        label: 'לקניית ארנק עור לגבר',
         note: 'לגבר ולאישה',
       },
       {
@@ -157,6 +159,7 @@ export const BUYING_GUIDES: BuyingGuide[] = [
           'תיק טוט עם ידיות נראה מסודר על השולחן ונוח להניח ליד הכיסא. תיק כתף משאיר יד אחת פנויה בדרך למשרד. תיק גב מחלק את המשקל ומשאיר את שתי הידיים פנויות, ומתאים להליכה ולתחבורה.',
           'תיק צד קטן מתאים ליום בלי מחשב. לעבודה עם לפטופ עדיף טוט, כתף גדול או גב, מתוך העמודים של תיקי היד, תיקי הכתף ותיקי הגב.',
         ],
+        links: [{ href: '/bags/backpacks', label: 'תיקי גב לנשים מעור איטלקי' }],
       },
       {
         heading: 'מותגי תיקים איטלקיים',

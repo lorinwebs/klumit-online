@@ -43,7 +43,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       {
         question: 'אילו מותגים יש באתר?',
         answer:
-          'Renato Angi Venezia, Mario Valentino, Biasia ו-ByByblos. המבחר מתעדכן לפי הקולקציות שמגיעות מאיטליה.',
+          'Renato Angi Venezia, Mario Valentino, Biasia ו-Byblos. המבחר מתעדכן לפי הקולקציות שמגיעות מאיטליה.',
       },
       MARIO_VALENTINO_FAQ,
       {

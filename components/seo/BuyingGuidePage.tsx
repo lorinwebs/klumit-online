@@ -95,6 +95,19 @@ export default function BuyingGuidePage({ guide }: { guide: BuyingGuide }) {
                   {paragraph}
                 </p>
               ))}
+              {section.links && section.links.length > 0 && (
+                <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+                  {section.links.map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      className="text-[15px] text-espresso underline decoration-sand-dark underline-offset-4 transition-colors hover:decoration-espresso"
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </p>
+              )}
             </section>
           ))}
 
