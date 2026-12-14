@@ -16,6 +16,7 @@ import SoldOutBadge from '@/components/SoldOutBadge';
 import { getVariantStockState, isProductSoldOut } from '@/lib/product-availability';
 import { formatShekels as formatPrice } from '@/lib/format-price';
 import { discountedPrice, promotionForVendor } from '@/lib/site-promotion';
+import { resolveModelSku } from '@/lib/product-sku';
 
 /** Scheduled sale price for this vendor, or null when that product is not on sale. */
 function salePrice(amount: string, vendor?: string | null): string | null {
@@ -57,6 +58,7 @@ interface Product {
     edges: Array<{
       node: {
         id: string;
+        sku?: string | null;
         title: string;
         price: {
           amount: string;
@@ -761,6 +763,10 @@ export default function ProductClient({ product, relatedProducts: initialRelated
   // פורמט מחיר פרימיום
   const priceAmount = currentVariant?.price.amount ?? product.priceRange.minVariantPrice.amount;
   const price = formatPrice(priceAmount);
+  const modelSku = resolveModelSku(
+    product.variants.edges.map(({ node }) => node),
+    currentVariant
+  );
   const activePromotion = promotionForVendor(product.vendor);
   const promoPrice = salePrice(priceAmount, product.vendor);
   const savingsAmount = promoPrice && activePromotion
@@ -1170,6 +1176,11 @@ export default function ProductClient({ product, relatedProducts: initialRelated
                         {item}
                       </li>
                     ))}
+                    {modelSku ? (
+                      <li className="before:mx-1.5 before:text-sand-dark before:content-['·'] first:before:content-none">
+                        דגם: <span dir="ltr">{modelSku}</span>
+                      </li>
+                    ) : null}
                   </ul>
                 </div>
 
