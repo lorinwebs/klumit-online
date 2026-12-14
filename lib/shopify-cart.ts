@@ -685,6 +685,7 @@ export async function loadCartFromShopify(cartId: string): Promise<CartItem[] | 
               product?: { 
                 title?: string;
                 handle?: string;
+                vendor?: string;
                 images?: { edges?: Array<{ node?: { url?: string; altText?: string | null } }> };
               };
             };
@@ -725,6 +726,7 @@ export async function loadCartFromShopify(cartId: string): Promise<CartItem[] | 
           available: merchandise.availableForSale !== false,
           quantityAvailable: merchandise.quantityAvailable ?? undefined,
           handle: product?.handle,
+          vendor: product?.vendor,
           color: color || undefined,
           variantTitle: merchandise.title && merchandise.title !== 'Default Title' ? merchandise.title : undefined,
         };

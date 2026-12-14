@@ -15,11 +15,12 @@ import { useTranslateHTML } from '@/lib/hooks/useTranslateHTML';
 import SoldOutBadge from '@/components/SoldOutBadge';
 import { getVariantStockState, isProductSoldOut } from '@/lib/product-availability';
 import { formatShekels as formatPrice } from '@/lib/format-price';
-import { SITE_PROMOTION, isPromotionActive, promotionPrice } from '@/lib/site-promotion';
+import { discountedPrice, promotionForVendor } from '@/lib/site-promotion';
 
-/** Price with the store-wide sale applied, or null when no sale is running */
-function salePrice(amount: string): string | null {
-  return isPromotionActive() ? formatPrice(promotionPrice(parseFloat(amount))) : null;
+/** Scheduled sale price for this vendor, or null when that product is not on sale. */
+function salePrice(amount: string, vendor?: string | null): string | null {
+  const promotion = promotionForVendor(vendor);
+  return promotion ? formatPrice(discountedPrice(parseFloat(amount), promotion.percent)) : null;
 }
 import {
   detectProductMaterial,
@@ -146,7 +147,7 @@ function RelatedProductCard({ relatedProduct, formatPrice }: { relatedProduct: P
         </h3>
         {(() => {
           const amount = relatedProduct.priceRange.minVariantPrice.amount;
-          const sale = salePrice(amount);
+          const sale = salePrice(amount, relatedProduct.vendor);
           return sale ? (
             <p className="text-xs md:text-sm font-normal">
               <span className="font-semibold text-sale">₪{sale}</span>{' '}
@@ -592,6 +593,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
       variantId: currentVariant.id,
       title: product.title,
       price: currentVariant.price.amount,
+      vendor: product.vendor,
       currencyCode: currentVariant.price.currencyCode,
       image: imageToUse,
       available: currentVariant.availableForSale,
@@ -759,9 +761,10 @@ export default function ProductClient({ product, relatedProducts: initialRelated
   // פורמט מחיר פרימיום
   const priceAmount = currentVariant?.price.amount ?? product.priceRange.minVariantPrice.amount;
   const price = formatPrice(priceAmount);
-  const promoPrice = salePrice(priceAmount);
-  const savingsAmount = promoPrice
-    ? Math.max(0, Math.round(parseFloat(priceAmount) - promotionPrice(parseFloat(priceAmount))))
+  const activePromotion = promotionForVendor(product.vendor);
+  const promoPrice = salePrice(priceAmount, product.vendor);
+  const savingsAmount = promoPrice && activePromotion
+    ? Math.max(0, Math.round(parseFloat(priceAmount) - discountedPrice(parseFloat(priceAmount), activePromotion.percent)))
     : 0;
   const material = detectProductMaterial(
     product.title,
@@ -1141,7 +1144,7 @@ export default function ProductClient({ product, relatedProducts: initialRelated
                       <span className="text-[1.75rem] font-normal leading-none text-sale md:text-3xl">₪{promoPrice}</span>
                       <span className="text-base font-light text-stone line-through md:text-lg">₪{price}</span>
                       <span className="bg-sale px-2 py-1 text-xs font-semibold leading-none text-white">
-                        <span dir="ltr">-{SITE_PROMOTION.percent}%</span>
+                        <span dir="ltr">-{activePromotion?.percent}%</span>
                       </span>
                     </p>
                   ) : (

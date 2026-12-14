@@ -14,6 +14,8 @@ export interface CartItem {
   color?: string;
   variantTitle?: string;
   handle?: string;
+  /** Shopify vendor, so a brand sale can price this line without another fetch. */
+  vendor?: string;
 }
 
 interface CartStore {
@@ -349,6 +351,7 @@ export const useCartStore = create<CartStore>()((set, get) => {
         quantityAvailable: item.quantityAvailable !== undefined 
           ? item.quantityAvailable 
           : newItems[existingItemIndex].quantityAvailable,
+        vendor: item.vendor || newItems[existingItemIndex].vendor,
       };
     } else {
       // שים לב: id הוא זמני עד שנקבל Line ID משופיפיי, אבל זה בסדר כי ה-Diffing עובד לפי variantId

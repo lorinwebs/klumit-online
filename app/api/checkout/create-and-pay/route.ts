@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { isGrowConfigured, GrowApiError } from '@/lib/grow';
 import { createCheckoutDraftOrder, findUnavailableLines } from '@/lib/checkout-orders';
 import { createPaymentSessionForDraft } from '@/lib/checkout-payment';
-import { isPromotionActive } from '@/lib/site-promotion';
 
 export const dynamic = 'force-dynamic';
 // Shopify draft order + Make → Grow payment link round-trip.
@@ -103,8 +102,9 @@ export async function POST(request: NextRequest) {
     const draft = await createCheckoutDraftOrder({
       customer: { ...body.customer, phone: toE164(body.customer.phone) },
       lines: body.lines,
-      // A coupon would replace the store-wide sale discount in Shopify, and the sale doesn't stack with coupons
-      discountCode: isPromotionActive() ? null : body.discountCode || null,
+      // Vendor sales decide in createCheckoutDraftOrder whether this code is passed
+      // through, applied only to full-price lines, or dropped so it cannot stack past 30%.
+      discountCode: body.discountCode || null,
       subtotalHint: body.subtotalHint,
       deliveryMethod: body.deliveryMethod,
     });
