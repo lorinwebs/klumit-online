@@ -1,6 +1,6 @@
 import { detectProductMaterial, materialSchemaValue } from '@/lib/product-material';
 import { STORE_POLICY } from '@/lib/store-policy';
-import { SITE_PROMOTION, isPromotionActive, promotionPrice } from '@/lib/site-promotion';
+import { discountedPrice, promotionForVendor } from '@/lib/site-promotion';
 
 export const SITE_URL = 'https://www.klumit-online.co.il';
 
@@ -38,20 +38,20 @@ export function generateProductJsonLd(product: ProductSchemaInput) {
     ...(product.tags || [])
   );
   const materialValue = materialSchemaValue(material);
-  // The page shows the sale price while the store-wide sale runs, so the offer carries it too
-  const onSale = isPromotionActive();
-  const price = onSale ? promotionPrice(parseFloat(product.price)) : parseFloat(product.price);
+  // The page shows the scheduled sale price, so the offer carries the same number
+  const promotion = promotionForVendor(product.brand);
+  const price = promotion ? discountedPrice(parseFloat(product.price), promotion.percent) : parseFloat(product.price);
   const shippingRate =
     price >= STORE_POLICY.freeShippingThreshold ? 0 : STORE_POLICY.standardShippingPrice;
   const { min: minDeliveryDays, max: maxDeliveryDays } = STORE_POLICY.deliveryBusinessDays;
 
   // Price valid until end of next year — keeps Offer eligible for rich results.
-  const priceValidUntil = onSale
-    ? SITE_PROMOTION.endsAt
+  const priceValidUntil = promotion
+    ? promotion.endsAt
     : `${new Date().getFullYear() + 1}-12-31T23:59:59+02:00`;
   // Start of the current price window (sale start, or Jan 1 of this year as a stable fallback)
-  const validFrom = onSale
-    ? SITE_PROMOTION.startsAt
+  const validFrom = promotion
+    ? promotion.startsAt
     : `${new Date().getFullYear()}-01-01T00:00:00+02:00`;
 
   return {

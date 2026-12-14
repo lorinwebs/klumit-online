@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { PICKUP_LABEL, deliveryFee, type DeliveryMethod } from '@/lib/store-policy';
+import { planCheckoutDiscounts, promotionForVendor } from '@/lib/site-promotion';
 
 /**
  * Shopify Admin API helpers for the two-step checkout:
@@ -382,6 +383,78 @@ async function pickShippingLine(baseInput: Record<string, unknown>, subtotalHint
   };
 }
 
+async function variantVendors(variantIds: string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(variantIds)];
+  if (!ids.length) return new Map();
+  const data = await adminGraphQL<{
+    nodes: Array<{ id?: string; product?: { vendor?: string | null } } | null>;
+  }>(
+    `query variantVendors($ids: [ID!]!) {
+      nodes(ids: $ids) {
+        ... on ProductVariant { id product { vendor } }
+      }
+    }`,
+    { ids }
+  );
+  const vendors = new Map<string, string>();
+  for (const node of data.nodes) {
+    if (node?.id && node.product?.vendor) vendors.set(node.id, node.product.vendor);
+  }
+  return vendors;
+}
+
+/**
+ * Percent off every product, for a code we can apply next to a vendor sale
+ * without handing the code to Shopify (that would also discount the sale lines).
+ * Returns null for anything else — fixed amounts, product-limited codes, expired codes —
+ * and the sale still applies on its own.
+ */
+async function allProductsCouponPercent(code: string): Promise<number | null> {
+  try {
+    const data = await adminGraphQL<{
+      codeDiscountNodeByCode: {
+        codeDiscount: {
+          __typename?: string;
+          status?: string;
+          customerGets?: {
+            value?: { __typename?: string; percentage?: number };
+            items?: { __typename?: string; allItems?: boolean };
+          };
+        } | null;
+      } | null;
+    }>(
+      `query codeByCode($code: String!) {
+        codeDiscountNodeByCode(code: $code) {
+          codeDiscount {
+            __typename
+            ... on DiscountCodeBasic {
+              status
+              customerGets {
+                value { __typename ... on DiscountPercentage { percentage } }
+                items { __typename ... on AllDiscountItems { allItems } }
+              }
+            }
+          }
+        }
+      }`,
+      { code }
+    );
+    const discount = data.codeDiscountNodeByCode?.codeDiscount;
+    if (!discount || discount.__typename !== 'DiscountCodeBasic' || discount.status !== 'ACTIVE') return null;
+    const value = discount.customerGets?.value;
+    const items = discount.customerGets?.items;
+    if (value?.__typename !== 'DiscountPercentage' || typeof value.percentage !== 'number') return null;
+    if (items?.__typename !== 'AllDiscountItems' || items.allItems !== true) return null;
+    // Admin API reports 0.3 for 30%. A value already above 1 is a whole percent.
+    const percent = value.percentage <= 1 ? value.percentage * 100 : value.percentage;
+    if (!Number.isFinite(percent) || percent <= 0) return null;
+    return Math.round(percent * 100) / 100;
+  } catch (error) {
+    console.warn('coupon lookup failed, sale will not stack with the code:', error);
+    return null;
+  }
+}
+
 export async function createCheckoutDraftOrder(params: {
   customer: CheckoutCustomerInput;
   lines: CheckoutLineInput[];
@@ -391,6 +464,33 @@ export async function createCheckoutDraftOrder(params: {
 }): Promise<DraftOrderSummary> {
   const { customer, lines, discountCode } = params;
   const isPickup = params.deliveryMethod === 'pickup';
+  const code = discountCode?.trim() || '';
+  // A failed lookup must not block checkout. With no vendor we don't add our own
+  // discount, and automatic discounts stay on, so the Shopify Valentino discount
+  // can still apply once instead of failing the order.
+  let vendors = new Map<string, string>();
+  try {
+    vendors = await variantVendors(lines.map((line) => line.variantId));
+  } catch (error) {
+    console.warn('variant vendor lookup failed:', error);
+  }
+  const enriched = lines.map((line) => ({
+    variantId: line.variantId,
+    quantity: line.quantity,
+    vendor: vendors.get(line.variantId) ?? null,
+  }));
+  const anySale = enriched.some((line) => (promotionForVendor(line.vendor)?.percent ?? 0) > 0);
+  // Look the code up only when a sale line is in the order. Otherwise Shopify applies it, as before.
+  const couponPercent = code && anySale ? await allProductsCouponPercent(code) : null;
+  const discountPlan = planCheckoutDiscounts({
+    lines: enriched,
+    hasDiscountCode: !!code,
+    couponPercent,
+    couponCode: code || null,
+  });
+  const saleNote = [
+    ...new Set(discountPlan.lines.filter((line) => line.totalPercent > 0).map((line) => line.discountTitle)),
+  ].join(', ');
 
   const address2 = [
     customer.apartment ? `דירה ${customer.apartment}` : '',
@@ -411,13 +511,28 @@ export async function createCheckoutDraftOrder(params: {
   };
 
   const baseInput: Record<string, unknown> = {
-    lineItems: lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity })),
+    lineItems: discountPlan.lines.map((line) => ({
+      variantId: line.variantId,
+      quantity: line.quantity,
+      ...(line.totalPercent > 0
+        ? {
+            appliedDiscount: {
+              title: line.discountTitle,
+              description: line.discountTitle,
+              value: line.totalPercent,
+              valueType: 'PERCENTAGE',
+            },
+          }
+        : {}),
+    })),
     email: customer.email,
     phone: customer.phone,
     // Pickup orders have no delivery address; the customer is reached by phone/email
     ...(isPickup ? {} : { shippingAddress: mailingAddress, billingAddress: mailingAddress }),
-    acceptAutomaticDiscounts: true,
-    ...(discountCode ? { discountCodes: [discountCode] } : {}),
+    // A sale line is discounted here. Leaving automatic discounts on would take the
+    // same Mario Valentino 20% off a second time.
+    acceptAutomaticDiscounts: discountPlan.acceptAutomaticDiscounts,
+    ...(discountPlan.passDiscountCode && code ? { discountCodes: [code] } : {}),
   };
 
   const [shippingLine, customerId] = await Promise.all([
@@ -429,6 +544,7 @@ export async function createCheckoutDraftOrder(params: {
 
   const noteLines = [
     isPickup ? PICKUP_LABEL : '',
+    saleNote ? `מבצע באתר: ${saleNote}` : '',
     customer.notes ? `הערות לקוח: ${customer.notes}` : '',
   ].filter(Boolean);
 
@@ -449,6 +565,7 @@ export async function createCheckoutDraftOrder(params: {
         value: isPickup ? PICKUP_LABEL : [customer.address, address2].filter(Boolean).join(', '),
       },
       { key: CUSTOMER_ATTRIBUTE_KEYS.city, value: isPickup ? '' : customer.city },
+      ...(saleNote ? [{ key: 'site_promotion', value: saleNote }] : []),
       ...(customer.notes ? [{ key: isPickup ? 'הערות לקוח' : 'הערות משלוח', value: customer.notes }] : []),
     ],
     ...(customerId ? { purchasingEntity: { customerId } } : {}),

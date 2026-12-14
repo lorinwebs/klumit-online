@@ -23,6 +23,7 @@ interface ProductCardProps {
   quantityAvailable?: number;
   onSale?: boolean;
   originalPrice?: string;
+  vendor?: string;
 }
 
 export default function ProductCard({
@@ -36,6 +37,7 @@ export default function ProductCard({
   quantityAvailable,
   onSale = false,
   originalPrice,
+  vendor,
 }: ProductCardProps) {
   const { t } = useLanguage();
   const addItem = useCartStore((state) => state.addItem);
@@ -65,6 +67,7 @@ export default function ProductCard({
       available,
       quantityAvailable,
       handle,
+      vendor,
     });
 
     trackAddToCart({

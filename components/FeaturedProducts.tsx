@@ -10,11 +10,13 @@ import { useCartStore } from '@/store/cartStore';
 import { trackAddToCart } from '@/lib/analytics';
 import SoldOutBadge from '@/components/SoldOutBadge';
 import { isProductSoldOut } from '@/lib/product-availability';
+import { discountedPrice, promotionForVendor } from '@/lib/site-promotion';
 
 interface Product {
   id: string;
   title: string;
   handle: string;
+  vendor?: string;
   productType: string;
   priceRange: {
     minVariantPrice: {
@@ -316,6 +318,7 @@ function CategoryCarousel({
           available: availableVariant.availableForSale,
           quantityAvailable: availableVariant.quantityAvailable ?? undefined,
           handle: product.handle,
+          vendor: product.vendor,
           variantTitle: availableVariant.title,
         });
         
@@ -390,9 +393,20 @@ function CategoryCarousel({
             <h3 className="text-[10px] md:text-xs font-light text-[#1a1a1a] group-hover:text-gray-600 transition-colors line-clamp-2">
               {product.title}
             </h3>
-            <p className="text-[10px] md:text-xs font-light text-gray-500">
-              ₪{formatPrice(product.priceRange.minVariantPrice.amount)}
-            </p>
+            {(() => {
+              const amount = product.priceRange.minVariantPrice.amount;
+              const promotion = promotionForVendor(product.vendor);
+              return promotion ? (
+                <p className="text-[10px] md:text-xs font-light">
+                  <span className="text-sale">₪{formatPrice(String(discountedPrice(parseFloat(amount), promotion.percent)))}</span>{' '}
+                  <span className="text-gray-400 line-through">₪{formatPrice(amount)}</span>
+                </p>
+              ) : (
+                <p className="text-[10px] md:text-xs font-light text-gray-500">
+                  ₪{formatPrice(amount)}
+                </p>
+              );
+            })()}
           </Link>
         </div>
         

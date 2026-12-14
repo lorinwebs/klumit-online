@@ -28,6 +28,9 @@ jobs:
       - name: Run TypeScript type check
         run: npm run type-check
 
+      - name: Sale pricing tests
+        run: npx tsx --test lib/site-promotion.test.ts
+
       - name: Build
         run: npm run build
         env:
