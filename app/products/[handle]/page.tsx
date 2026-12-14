@@ -15,6 +15,7 @@ import { isDevOnlyProductHidden } from '@/lib/dev-only-products';
 import { matchesCatalogCategory } from '@/lib/product-search';
 import { matchesSubcategory } from '@/lib/products-server';
 import { guideLinksForProduct } from '@/lib/buying-guides';
+import { resolveModelSku } from '@/lib/product-sku';
 
 interface Product {
   id: string;
@@ -161,83 +162,87 @@ export default async function ProductPage({ params }: PageProps) {
   const { handle: rawHandle } = await params;
   const handle = decodeURIComponent(rawHandle);
 
+  let product: Product | undefined;
+  let relatedProducts: Product[] = [];
   try {
-    // Fetch product data on server
     const productData = await shopifyClient.request<{ product: Product }>(
       PRODUCT_QUERY,
       { handle }
     );
 
-    if (!productData.product || isDevOnlyProductHidden(productData.product)) {
-      notFound();
+    if (productData.product && !isDevOnlyProductHidden(productData.product)) {
+      product = productData.product;
     }
 
-    // Fetch related products (all other products)
-    let relatedProducts: Product[] = [];
-    try {
-      const productsData = await shopifyClient.request<{
-        products: { edges: Array<{ node: Product }> };
-      }>(PRODUCTS_QUERY, {
-        first: 50,
-      });
-      const allProducts = productsData.products.edges.map((edge) => edge.node);
-      // Exclude current product and anything sold out
-      relatedProducts = rankRelated(
-        productData.product,
-        allProducts.filter((p) => p.id !== productData.product.id && !isProductSoldOut(p))
-      );
-    } catch (error) {
-      // Continue without related products
+    if (product) {
+      const currentProduct = product;
+      try {
+        const productsData = await shopifyClient.request<{
+          products: { edges: Array<{ node: Product }> };
+        }>(PRODUCTS_QUERY, {
+          first: 50,
+        });
+        const allProducts = productsData.products.edges.map((edge) => edge.node);
+        relatedProducts = rankRelated(
+          currentProduct,
+          allProducts.filter((p) => p.id !== currentProduct.id && !isProductSoldOut(p))
+        );
+      } catch {
+        // Continue without related products
+      }
     }
-
-    const product = productData.product;
-    const firstVariant = product.variants.edges[0]?.node;
-    const productJsonLd = generateProductJsonLd({
-      title: product.title,
-      description: product.description,
-      handle: product.handle,
-      images: product.images.edges.map((e) => ({ url: e.node.url, altText: e.node.altText || undefined })),
-      brand: product.vendor || undefined,
-      sku: firstVariant?.sku || undefined,
-      price: product.priceRange.minVariantPrice.amount,
-      currency: product.priceRange.minVariantPrice.currencyCode,
-      available: product.variants.edges.some((edge) => edge.node.availableForSale),
-      productType: product.productType || '',
-      tags: product.tags || [],
-    });
-
-    const categoryPage = Object.values(CATEGORY_PAGES).find((page) =>
-      matchesCatalogCategory(product, page.category)
-    );
-    const subcategories = SUBCATEGORY_PAGES.filter((page) => matchesSubcategory(product, page));
-    const subcategory = primarySubcategory(product.title, subcategories);
-    const brandPage = brandPageForVendor(product.vendor);
-    const breadcrumbJsonLd = generateBreadcrumbJsonLd([
-      { name: 'בית', url: SITE_URL },
-      categoryPage
-        ? { name: categoryPage.name, url: `${SITE_URL}${categoryPage.path}` }
-        : { name: 'מוצרים', url: `${SITE_URL}/products` },
-      ...(subcategory ? [{ name: subcategory.name, url: `${SITE_URL}${subcategory.path}` }] : []),
-      { name: product.title, url: `${SITE_URL}/products/${handle}` },
-    ]);
-    const browseLinks = [
-      ...guideLinksForProduct(product),
-      ...subcategories.map((page) => ({ href: page.path, label: page.heading })),
-      ...(categoryPage ? [{ href: categoryPage.path, label: categoryPage.heading }] : []),
-      ...(brandPage ? [{ href: brandPath(brandPage), label: brandPage.heading ?? brandPage.name }] : []),
-    ];
-
-    return (
-      <div className="min-h-screen flex flex-col bg-cream overflow-x-clip">
-        <JsonLd data={productJsonLd} />
-        <JsonLd data={breadcrumbJsonLd} />
-        <Header />
-        <ProductClient product={product} relatedProducts={relatedProducts} />
-        <ProductBrowseLinks links={browseLinks} />
-        <Footer />
-      </div>
-    );
-  } catch (error) {
+  } catch {
     notFound();
   }
+
+  if (!product) {
+    notFound();
+  }
+
+  const variantNodes = product.variants.edges.map((edge) => edge.node);
+  const productJsonLd = generateProductJsonLd({
+    title: product.title,
+    description: product.description,
+    handle: product.handle,
+    images: product.images.edges.map((e) => ({ url: e.node.url, altText: e.node.altText || undefined })),
+    brand: product.vendor || undefined,
+    sku: resolveModelSku(variantNodes, variantNodes[0]) || undefined,
+    price: product.priceRange.minVariantPrice.amount,
+    currency: product.priceRange.minVariantPrice.currencyCode,
+    available: product.variants.edges.some((edge) => edge.node.availableForSale),
+    productType: product.productType || '',
+    tags: product.tags || [],
+  });
+
+  const categoryPage = Object.values(CATEGORY_PAGES).find((page) =>
+    matchesCatalogCategory(product, page.category)
+  );
+  const subcategories = SUBCATEGORY_PAGES.filter((page) => matchesSubcategory(product, page));
+  const subcategory = primarySubcategory(product.title, subcategories);
+  const brandPage = brandPageForVendor(product.vendor);
+  const breadcrumbJsonLd = generateBreadcrumbJsonLd([
+    { name: 'בית', url: SITE_URL },
+    categoryPage
+      ? { name: categoryPage.name, url: `${SITE_URL}${categoryPage.path}` }
+      : { name: 'מוצרים', url: `${SITE_URL}/products` },
+    ...(subcategory ? [{ name: subcategory.name, url: `${SITE_URL}${subcategory.path}` }] : []),
+    { name: product.title, url: `${SITE_URL}/products/${handle}` },
+  ]);
+  const browseLinks = [
+    ...guideLinksForProduct(product),
+    ...subcategories.map((page) => ({ href: page.path, label: page.heading })),
+    ...(categoryPage ? [{ href: categoryPage.path, label: categoryPage.heading }] : []),
+    ...(brandPage ? [{ href: brandPath(brandPage), label: brandPage.heading ?? brandPage.name }] : []),
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-cream overflow-x-clip">
+      <JsonLd data={productJsonLd} />
+      <JsonLd data={breadcrumbJsonLd} />
+      <Header />
+      <ProductClient product={product} relatedProducts={relatedProducts} />
+      <ProductBrowseLinks links={browseLinks} />
+      <Footer />
+    </div>
+  );
 }
