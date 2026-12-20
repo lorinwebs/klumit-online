@@ -7,7 +7,7 @@ import { activeAnnouncedPromotion, type LanguageCode, type SitePromotion } from 
 function siteWideCopy(promo: SitePromotion) {
   return {
     he: {
-      line: promo.id === 'new-year-2027' ? promo.announcement.he : 'על כל האתר, בלי קופון',
+      line: promo.id === 'new-year-2027' ? 'על כל האתר עד 31.12.26' : 'על כל האתר, בלי קופון',
       cta: 'לכל המוצרים',
       fine: `עד ${promo.lastDay} בחצות · ההנחה יורדת אוטומטית בסל ובקופה · ללא כפל מבצעים וקופונים`,
     },
