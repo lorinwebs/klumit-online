@@ -1,4 +1,4 @@
-import { discountedPrice, promotionForVendor } from '@/lib/site-promotion';
+import { MAX_DISCOUNT_PERCENT, discountedPrice, promotionForVendor } from '@/lib/site-promotion';
 
 /** Minimal product shape needed for sale detection (catalog grid + server fetch). */
 export interface SaleCheckProduct {
@@ -34,8 +34,10 @@ export interface SaleInfo {
 }
 
 /**
- * A product's sale price: its Shopify compare-at markdown, with a scheduled
- * site promotion (lib/site-promotion) on top when that product's vendor is included.
+ * A product's sale price: a scheduled site promotion when that product's vendor
+ * is included, otherwise its Shopify compare-at markdown. A promotion is taken
+ * off the catalog price only, so a leftover compare-at cannot push the advertised
+ * discount past {@link MAX_DISCOUNT_PERCENT}.
  */
 export function getSaleInfo(product: SaleCheckProduct, now: number = Date.now()): SaleInfo | null {
   const price = parseFloat(product.priceRange.minVariantPrice.amount);
@@ -48,12 +50,11 @@ export function getSaleInfo(product: SaleCheckProduct, now: number = Date.now())
 
   const promotion = promotionForVendor(product.vendor, now);
   if (promotion && price > 0) {
-    const original = markedDownFrom || price;
-    const salePrice = discountedPrice(price, promotion.percent);
+    const percent = Math.min(MAX_DISCOUNT_PERCENT, promotion.percent);
     return {
-      original,
-      percent: Math.round(((original - salePrice) / original) * 100),
-      price: salePrice,
+      original: price,
+      percent,
+      price: discountedPrice(price, percent),
       startsAt: promotion.startsAt,
       endsAt: promotion.endsAt,
     };

@@ -2,22 +2,22 @@
 
 import Link from 'next/link';
 import { useLanguage } from '@/lib/LanguageContext';
-import { activeAnnouncedPromotion, type SitePromotion } from '@/lib/site-promotion';
+import { activeAnnouncedPromotion, type LanguageCode, type SitePromotion } from '@/lib/site-promotion';
 
 function siteWideCopy(promo: SitePromotion) {
   return {
     he: {
-      line: 'על כל האתר, בלי קופון',
+      line: promo.id === 'new-year-2027' ? promo.announcement.he : 'על כל האתר, בלי קופון',
       cta: 'לכל המוצרים',
       fine: `עד ${promo.lastDay} בחצות · ההנחה יורדת אוטומטית בסל ובקופה · ללא כפל מבצעים וקופונים`,
     },
     en: {
-      line: 'Everything on the site, no code needed',
+      line: promo.id === 'new-year-2027' ? promo.announcement.en : 'Everything on the site, no code needed',
       cta: 'Shop everything',
       fine: `Until midnight, ${promo.lastDay} · taken off automatically in the cart · cannot be combined with coupons`,
     },
     ru: {
-      line: 'На всё на сайте, без промокода',
+      line: promo.id === 'new-year-2027' ? promo.announcement.ru : 'На всё на сайте, без промокода',
       cta: 'Все товары',
       fine: `До полуночи ${promo.lastDay} · скидка применяется в корзине автоматически · не суммируется с промокодами`,
     },
@@ -45,6 +45,15 @@ function vendorCopy(promo: SitePromotion) {
   } as const;
 }
 
+function bannerHeading(promo: SitePromotion, language: LanguageCode, siteWide: boolean): string {
+  if (promo.id === 'hanukkah-2026') return 'Hanukkah Sale';
+  if (promo.id === 'new-year-2027') {
+    return { he: 'שנה אזרחית חדשה', en: 'New Year Sale', ru: 'Новый год' }[language];
+  }
+  if (!siteWide) return promo.vendors?.[0] ?? promo.label[language];
+  return promo.label[language];
+}
+
 /** Nine candles, the middle one taller, drawn in hairlines */
 function Hanukkiah() {
   const candles = Array.from({ length: 9 }, (_, i) => i);
@@ -70,6 +79,19 @@ function Hanukkiah() {
   );
 }
 
+/** Quiet year mark for the New Year sale — hairlines only, no holiday motif. */
+function NewYearMark() {
+  return (
+    <span className="flex items-center gap-3 text-terracotta" aria-hidden>
+      <span className="h-px w-8 bg-current/50 md:w-10" />
+      <span dir="ltr" className="font-display text-sm tracking-[0.32em] md:text-base">
+        2027
+      </span>
+      <span className="h-px w-8 bg-current/50 md:w-10" />
+    </span>
+  );
+}
+
 /** Sale banner at the top of the home page; disappears on its own when the sale ends. */
 export default function PromotionBanner() {
   const { language } = useLanguage();
@@ -77,32 +99,37 @@ export default function PromotionBanner() {
   if (!promotion) return null;
   const siteWide = !promotion.vendors?.length;
   const text = (siteWide ? siteWideCopy(promotion) : vendorCopy(promotion))[language];
+  const heading = bannerHeading(promotion, language, siteWide);
 
   return (
-    <section aria-label={promotion.label.en} className="bg-cream-deep text-espresso">
+    <section aria-label={promotion.announcement[language]} className="bg-cream-deep text-espresso">
       <Link
         href={promotion.href}
         className="group mx-auto flex max-w-5xl flex-col items-center px-6 py-9 text-center md:py-12"
       >
-        {siteWide ? (
+        {promotion.id === 'hanukkah-2026' ? (
           <span className="text-terracotta">
             <Hanukkiah />
           </span>
         ) : null}
+        {promotion.id === 'new-year-2027' ? <NewYearMark /> : null}
         <span
           dir="ltr"
           className="mt-4 text-[11px] font-semibold uppercase tracking-[0.32em] text-terracotta-dark md:text-[13px]"
         >
           Klumit
         </span>
-        <span dir="ltr" className="mt-1 font-display text-2xl italic text-espresso md:text-[34px]">
-          {siteWide ? 'Hanukkah Sale' : promotion.vendors?.[0]}
+        <span
+          dir={language === 'he' ? 'rtl' : 'ltr'}
+          className="mt-1 font-display text-2xl italic text-espresso md:text-[34px]"
+        >
+          {heading}
         </span>
         <span dir="ltr" className="mt-2 flex items-start font-display leading-[0.85] text-terracotta md:mt-3">
           <span className="text-[104px] md:text-[168px]">{promotion.percent}%</span>
           <span className="ms-1.5 mt-3 text-[34px] md:mt-6 md:text-[56px]">OFF</span>
         </span>
-        <span className="mt-3 font-display text-[22px] leading-snug md:mt-4 md:text-[30px]">{text.line}</span>
+        <span className="mt-3 max-w-2xl font-display text-[22px] leading-snug md:mt-4 md:text-[30px]">{text.line}</span>
         <span className="mt-6 inline-flex min-h-[44px] items-center border border-espresso px-9 text-sm tracking-wide transition-colors duration-300 group-hover:bg-espresso group-hover:text-cream md:mt-7">
           {text.cta}
         </span>

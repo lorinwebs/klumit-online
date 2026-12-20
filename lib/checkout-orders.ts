@@ -465,9 +465,10 @@ export async function createCheckoutDraftOrder(params: {
   const { customer, lines, discountCode } = params;
   const isPickup = params.deliveryMethod === 'pickup';
   const code = discountCode?.trim() || '';
-  // A failed lookup must not block checkout. With no vendor we don't add our own
-  // discount, and automatic discounts stay on, so the Shopify Valentino discount
-  // can still apply once instead of failing the order.
+  // A failed lookup must not block checkout. A site-wide sale still matches a
+  // missing vendor, so the New Year 30% is applied here and automatic discounts
+  // stay off. During a vendor-only sale, a missing vendor skips our discount and
+  // leaves automatic discounts on so a Shopify brand discount can apply once.
   let vendors = new Map<string, string>();
   try {
     vendors = await variantVendors(lines.map((line) => line.variantId));
@@ -529,8 +530,8 @@ export async function createCheckoutDraftOrder(params: {
     phone: customer.phone,
     // Pickup orders have no delivery address; the customer is reached by phone/email
     ...(isPickup ? {} : { shippingAddress: mailingAddress, billingAddress: mailingAddress }),
-    // A sale line is discounted here. Leaving automatic discounts on would take the
-    // same Mario Valentino 20% off a second time.
+    // A sale line is discounted here. Leaving automatic discounts on would take a
+    // leftover Mario Valentino 20% off on top of the site sale.
     acceptAutomaticDiscounts: discountPlan.acceptAutomaticDiscounts,
     ...(discountPlan.passDiscountCode && code ? { discountCodes: [code] } : {}),
   };

@@ -29,7 +29,7 @@ jobs:
         run: npm run type-check
 
       - name: Sale pricing tests
-        run: npx tsx --test lib/site-promotion.test.ts
+        run: npx tsx --test lib/site-promotion.test.ts lib/product-sale.test.ts
 
       - name: Build
         run: npm run build

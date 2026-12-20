@@ -11,7 +11,8 @@
  * a sale that does not combine with coupons keeps its own percent on those
  * lines, and no line is ever discounted by more than 30% in total.
  * Change the dates here. The checkout applies the percent itself and turns
- * Shopify automatic discounts off for that order so the same 20% is not taken twice.
+ * Shopify automatic discounts off for that order so a leftover automatic
+ * discount cannot take the same sale off a second time.
  */
 
 export const MAX_DISCOUNT_PERCENT = 30;
@@ -67,20 +68,41 @@ export const SITE_PROMOTIONS: readonly SitePromotion[] = [
     id: 'mario-valentino-dec-2026',
     percent: 20,
     startsAt: '2026-12-14T00:00:00+02:00',
-    endsAt: '2026-12-31T23:59:59+02:00',
-    lastDay: '31.12',
+    // Ended the day before the New Year site-wide sale so Valentino cannot keep 20%
+    // or stack with the 30% that every product now receives.
+    endsAt: '2026-12-19T23:59:59+02:00',
+    lastDay: '19.12',
     vendors: ['Mario Valentino'],
     href: '/brands/mario-valentino',
     combinesWithCoupons: false,
     announcement: {
-      he: '20% הנחה על Mario Valentino, בלי קופון על פריטי המבצע · עד 31.12',
-      en: '20% off Mario Valentino, no code on sale items · until 31.12',
-      ru: '−20% на Mario Valentino, без промокода на товары акции · до 31.12',
+      he: '20% הנחה על Mario Valentino, בלי קופון על פריטי המבצע · עד 19.12',
+      en: '20% off Mario Valentino, no code on sale items · until 19.12',
+      ru: '−20% на Mario Valentino, без промокода на товары акции · до 19.12',
     },
     label: {
       he: 'הנחת Mario Valentino 20%',
       en: 'Mario Valentino 20% off',
       ru: 'Скидка Mario Valentino 20%',
+    },
+  },
+  {
+    id: 'new-year-2027',
+    percent: 30,
+    startsAt: '2026-12-20T00:00:00+02:00',
+    endsAt: '2027-01-01T23:59:59+02:00',
+    lastDay: '01.01',
+    href: '/products?tab=all',
+    combinesWithCoupons: false,
+    announcement: {
+      he: 'הנחה לכבוד השנה האזרחית החדשה 30% על כל האתר',
+      en: 'New Year Sale — 30% off site-wide',
+      ru: 'Новогодняя скидка 30% на весь сайт',
+    },
+    label: {
+      he: 'הנחת שנה אזרחית חדשה 30%',
+      en: 'New Year sale 30%',
+      ru: 'Новогодняя скидка 30%',
     },
   },
 ];
@@ -98,7 +120,7 @@ export function activePromotions(now: number = Date.now()): SitePromotion[] {
   return SITE_PROMOTIONS.filter((promo) => isPromotionInWindow(promo, now));
 }
 
-/** A site-wide sale is running (Hanukkah). Vendor sales do not count. */
+/** A site-wide sale is running (Hanukkah, New Year). Vendor sales do not count. */
 export function isSiteWidePromotionActive(now: number = Date.now()): boolean {
   return activePromotions(now).some((promo) => !promo.vendors?.length);
 }
@@ -162,7 +184,7 @@ export function promotionPrice(price: number, percent: number = 20): number {
 
 /**
  * How a sale and a coupon share one line.
- * A non-combining sale (Hanukkah, and the Mario Valentino sale) keeps its
+ * A non-combining sale (Hanukkah, Mario Valentino, New Year) keeps its
  * percent and ignores the coupon on that line. Otherwise the coupon fills
  * only the room left under 30%.
  */
@@ -237,8 +259,8 @@ export interface CheckoutDiscountLine {
 
 export interface CheckoutDiscountPlan {
   /**
-   * False when this order applies its own sale discount, so Shopify's automatic
-   * discount (the same 20% on Mario Valentino) cannot take it off a second time.
+   * False when this order applies its own sale discount, so a Shopify automatic
+   * discount (for example a leftover Mario Valentino 20%) cannot take it off again.
    */
   acceptAutomaticDiscounts: boolean;
   /** False when a code would also hit sale lines. The coupon is applied per line instead, or dropped. */
