@@ -12,6 +12,7 @@ import {
 } from '@/lib/products-server';
 import { SHOPIFY_COLLECTION_HOME_HANDLE } from '@/lib/shopify';
 import { matchesCatalogCategory, type ProductCategory } from '@/lib/product-search';
+import { selectHomepageBags } from '@/lib/homepage-products';
 import { measureProductBounds } from '@/lib/image-bounds';
 import type { BrandTileImage } from '@/components/home/HomeBrandSplit';
 import type { CategoryTileImage } from '@/components/home/HomeCategoryGrid';
@@ -81,6 +82,8 @@ export default async function Home() {
     [...initialProducts, ...catalogProducts],
     [leatherImage, otherImage]
   );
+  // Grid only: collection is fetched in full (100) and already in-stock filtered.
+  const homepageBags = selectHomepageBags(initialProducts, catalogProducts);
 
   return (
     <div className="min-h-screen flex flex-col bg-cream">
@@ -88,7 +91,7 @@ export default async function Home() {
       <main id="main-content" className="flex-grow" role="main">
         <PromotionBanner />
         <HomeHero />
-        <HomeProductSection initialProducts={initialProducts} />
+        <HomeProductSection initialProducts={homepageBags} />
         <HomeEditorialSplit />
         <HomeBrandSplit leatherImage={leatherImage} otherImage={otherImage} />
         <HomeCategoryGrid images={categoryTiles} />
