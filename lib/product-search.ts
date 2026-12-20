@@ -40,10 +40,40 @@ const CATEGORY_KEYWORDS: Record<ProductCategory, string[]> = {
 
 type SearchableProduct = {
   title: string;
+  handle?: string | null;
   vendor?: string | null;
   productType?: string | null;
   tags?: string[] | null;
 };
+
+/** Shopify type:* tags used by the bag subcategory pages. */
+const BAG_TYPE_TAGS = ['type:shoulder', 'type:handbag', 'type:crossbody', 'type:backpack'] as const;
+
+const CARDHOLDER_PATTERN = /מחזיק(?:י)?\s*כרטיס|card[\s-]?holders?/i;
+
+function productSearchBlob(product: SearchableProduct): string {
+  return [product.title, product.handle, product.productType, ...(product.tags || [])]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
+
+/**
+ * Homepage grid bags only. Uses the same title/productType category matcher as
+ * /bags, plus bag type:* tags, and drops wallets, cardholders, belts, and
+ * other accessories even when a bag keyword is also present.
+ */
+export function isHomepageBag(product: SearchableProduct): boolean {
+  if (matchesCatalogCategory(product, 'wallets') || matchesCatalogCategory(product, 'belts')) {
+    return false;
+  }
+  if (CARDHOLDER_PATTERN.test(productSearchBlob(product))) return false;
+
+  if (matchesCatalogCategory(product, 'bags')) return true;
+
+  const tags = new Set((product.tags || []).map((tag) => tag.toLowerCase()));
+  return BAG_TYPE_TAGS.some((tag) => tags.has(tag));
+}
 
 export function matchesCatalogCategory(
   product: SearchableProduct,

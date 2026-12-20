@@ -11,8 +11,8 @@ const MAX_VISIBLE = 12;
 const MAX_VISIBLE_MOBILE = 8;
 
 /**
- * Curated products from the homepage collection, in its Shopify admin order.
- * No filters or sorting here — the full catalog page owns those.
+ * Homepage bags only, already filtered and sorted by price on the server.
+ * The full catalog page owns its own filters and sorting.
  */
 export default function HomeProductSection({
   initialProducts = [],
