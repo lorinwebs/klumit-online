@@ -87,6 +87,42 @@ export default function BuyingGuidePage({ guide }: { guide: BuyingGuide }) {
         </header>
 
         <article className="mx-auto max-w-[800px] px-4 py-10 md:py-14">
+          {guide.comparison && guide.comparison.rows.length > 0 && (
+            <section className="mb-10" aria-labelledby="guide-comparison">
+              <h2 id="guide-comparison" className="mb-4 font-display text-2xl font-light text-espresso">
+                {guide.comparison.heading}
+              </h2>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[36rem] border-y border-sand text-right text-[15px] text-stone-dark">
+                  <thead>
+                    <tr className="border-b border-sand text-sm text-espresso">
+                      <th className="py-3 pe-4 font-medium">דגם</th>
+                      <th className="py-3 pe-4 font-medium">מידה</th>
+                      <th className="py-3 pe-4 font-medium">מאפיינים</th>
+                      <th className="py-3 font-medium">מחיר</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {guide.comparison.rows.map((row) => (
+                      <tr key={row.href} className="border-b border-sand last:border-b-0">
+                        <td className="py-3 pe-4 align-top">
+                          <Link
+                            href={row.href}
+                            className="text-espresso underline decoration-sand-dark underline-offset-4 transition-colors hover:decoration-espresso"
+                          >
+                            {row.model}
+                          </Link>
+                        </td>
+                        <td className="py-3 pe-4 align-top whitespace-nowrap">{row.dimensions}</td>
+                        <td className="py-3 pe-4 align-top">{row.features}</td>
+                        <td className="py-3 align-top whitespace-nowrap">{row.price}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
           {guide.sections.map((section) => (
             <section key={section.heading} className="mb-10">
               <h2 className="mb-3 font-display text-2xl font-light text-espresso">{section.heading}</h2>

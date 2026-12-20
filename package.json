@@ -14,6 +14,7 @@
     "check": "npm run lint && npm run type-check",
     "test": "npm test --prefix whatsapp-bridge",
     "test:promotions": "tsx --test lib/site-promotion.test.ts lib/product-sale.test.ts",
+    "test:seo": "tsx --test lib/mens-wallets-seo.test.ts",
     "audit:product-copy": "tsx scripts/audit-product-copy.ts",
     "images": "node scripts/optimize-images.mjs"
   },

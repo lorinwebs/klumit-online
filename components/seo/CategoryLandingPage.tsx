@@ -77,8 +77,9 @@ export default async function CategoryLandingPage({ category }: { category: Prod
                   { href: '/men', label: 'תיקים וארנקים לגבר' },
                   {
                     href: '/products/ארנק-גבר-קטן-מעור-עם-חלון-תעודה-ותא-מטבעות',
-                    label: 'ארנק עור קטן לגבר',
+                    label: 'ארנק קטן לגברים',
                   },
+                  { href: '/guides/mens-leather-wallets', label: 'ארנקי עור לגבר: איך בוחרים' },
                 ]
               : []),
             ...siteGuideLinks(page.path),
