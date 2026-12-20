@@ -27,6 +27,86 @@ interface ProductSchemaInput {
   available: boolean;
   productType?: string;
   tags?: string[];
+  variants?: Array<{ selectedOptions?: Array<{ name: string; value: string }> }>;
+}
+
+const COLOR_OPTION = /^(color|colour|צבע)$/i;
+
+const COLOR_TO_HEBREW: Record<string, string> = {
+  black: 'שחור',
+  white: 'לבן',
+  navy: 'כחול נייבי',
+  blue: 'כחול',
+  brown: 'חום',
+  camel: 'קאמל',
+  camal: 'קאמל',
+  red: 'אדום',
+  burgundy: 'בורדו',
+  gray: 'אפור',
+  grey: 'אפור',
+  beige: 'בז',
+  green: 'ירוק',
+  cognac: 'קוניאק',
+  taupe: 'טאופ',
+  khaki: 'חאקי',
+};
+
+const TITLE_COLORS = [
+  'כחול נייבי',
+  'כחול כהה',
+  'חום כהה',
+  'אפור זית',
+  'שחור',
+  'לבן',
+  'חום',
+  'קאמל',
+  'בורדו',
+  'אדום',
+  'ירוק',
+  'אפור',
+  'בז',
+  'קוניאק',
+  'כחול',
+];
+
+function hebrewColor(value: string): string {
+  const trimmed = value.trim();
+  return COLOR_TO_HEBREW[trimmed.toLowerCase()] ?? trimmed;
+}
+
+/** One known color from variant options, tags, or the product title/description. */
+export function detectProductColor(product: {
+  title: string;
+  description?: string;
+  tags?: string[];
+  variants?: Array<{ selectedOptions?: Array<{ name: string; value: string }> }>;
+}): string | undefined {
+  const optionColors = new Set<string>();
+  for (const variant of product.variants ?? []) {
+    const option = variant.selectedOptions?.find((item) => COLOR_OPTION.test(item.name.trim()));
+    if (option?.value && option.value !== 'Default Title') optionColors.add(hebrewColor(option.value));
+  }
+  if (optionColors.size === 1) return [...optionColors][0];
+  if (optionColors.size > 1) return undefined;
+
+  const tagged = (product.tags ?? [])
+    .map((tag) => tag.trim())
+    .find((tag) => /^color:/i.test(tag));
+  if (tagged) return hebrewColor(tagged.slice(tagged.indexOf(':') + 1));
+
+  const text = `${product.title}\n${product.description ?? ''}`;
+  const labeled = text.match(/צבע\s*:\s*([^\n,.;]+)/);
+  if (labeled?.[1]) return hebrewColor(labeled[1]);
+  return TITLE_COLORS.find((color) => text.includes(color));
+}
+
+function detectSuggestedGender(product: { title: string; tags?: string[] }): 'Male' | 'Female' | undefined {
+  const tags = product.tags ?? [];
+  const men = tags.includes('gender:men') || /לגבר|לגברים/.test(product.title);
+  const women = tags.includes('gender:women') || /לאישה|לנשים/.test(product.title);
+  if (men && !women) return 'Male';
+  if (women && !men) return 'Female';
+  return undefined;
 }
 
 export function generateProductJsonLd(product: ProductSchemaInput) {
@@ -38,6 +118,8 @@ export function generateProductJsonLd(product: ProductSchemaInput) {
     ...(product.tags || [])
   );
   const materialValue = materialSchemaValue(material);
+  const color = detectProductColor(product);
+  const suggestedGender = detectSuggestedGender(product);
   // The page shows the scheduled sale price, so the offer carries the same number
   const promotion = promotionForVendor(product.brand);
   const price = promotion ? discountedPrice(parseFloat(product.price), promotion.percent) : parseFloat(product.price);
@@ -67,6 +149,13 @@ export function generateProductJsonLd(product: ProductSchemaInput) {
     },
     ...(product.sku && { sku: product.sku }),
     ...(materialValue && { material: materialValue }),
+    ...(color && { color }),
+    ...(suggestedGender && {
+      audience: {
+        '@type': 'PeopleAudience',
+        suggestedGender,
+      },
+    }),
     category: [
       category.label,
       {

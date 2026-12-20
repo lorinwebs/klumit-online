@@ -2,11 +2,23 @@
  * Per-handle SEO overrides for product pages.
  * Meta title/description can differ from the on-page H1 when needed for SERP clarity.
  */
+import type { FaqItem } from '@/lib/seo';
+
 export interface ProductSeoOverride {
   /** Absolute document title (include | קלומית when useful) */
   title: string;
   description: string;
 }
+
+export const MENS_LEATHER_WALLET_HANDLES = {
+  small: 'ארנק-גבר-קטן-מעור-עם-חלון-תעודה-ותא-מטבעות',
+  large: 'ארנק-גבר-גדול-מעור-עם-תפרים-לבנים-וכיס-רוכסן',
+  medium: 'ארנק-גבר-בינוני-מעור-מגורען-עם-תא-מטבעות',
+  glossy: 'ארנק-גבר-מעור-מבריק-עם-כיס-רוכסן',
+  navy: 'navy-saffiano-leather-wallet',
+} as const;
+
+export const MENS_LEATHER_WALLET_HANDLE_SET = new Set<string>(Object.values(MENS_LEATHER_WALLET_HANDLES));
 
 export const PRODUCT_SEO_OVERRIDES: Record<string, ProductSeoOverride> = {
   'valentino-tote-bag-עם-הדפס': {
@@ -14,25 +26,30 @@ export const PRODUCT_SEO_OVERRIDES: Record<string, ProductSeoOverride> = {
     description:
       'תיק טוט של Mario Valentino עם הדפס מונוגרמה, ידיות קאמל וסגירת רוכסן. מתאים לעבודה וליום-יום. משלוח מהיום למחר, חינם מעל ₪500.',
   },
-  'ארנק-גבר-קטן-מעור-עם-חלון-תעודה-ותא-מטבעות': {
-    title: 'ארנק עור קטן לגבר עם תא מטבעות וכרטיסי אשראי | קלומית',
+  [MENS_LEATHER_WALLET_HANDLES.small]: {
+    title: 'ארנק קטן לגברים מעור עם חלון תעודה ותא מטבעות | קלומית',
     description:
-      'ארנק עור קטן לגבר של Renato Angi – מינימליסטי, עם חלון תעודה, חריצי כרטיסי אשראי ותא מטבעות. נכנס לכיס. משלוח מהיום למחר.',
+      'ארנק קטן לגברים מעור איטלקי של Renato Angi, 8×9 ס״מ: חלון לתעודה, חריצים לכרטיסי אשראי, תא מטבעות וכיס רוכסן פנימי. נכנס לכיס. ₪380, משלוח מהיום למחר.',
   },
-  'ארנק-גבר-בינוני-מעור-מגורען-עם-תא-מטבעות': {
+  [MENS_LEATHER_WALLET_HANDLES.medium]: {
     title: 'ארנק עור בינוני לגבר עם תא מטבעות | Renato Angi – קלומית',
     description:
-      'ארנק עור בינוני לגבר של Renato Angi מעור מגורען, עם תא מטבעות, חריצי כרטיסים ותא שטרות. משלוח מהיום למחר.',
+      'ארנק עור בינוני לגבר של Renato Angi, עור שחור מגורען, 9×10 ס״מ: חריצי כרטיסים, תא מטבעות עם דש, תא שטרות וכיס רוכסן. ₪390, משלוח מהיום למחר.',
   },
-  'ארנק-גבר-גדול-מעור-עם-תפרים-לבנים-וכיס-רוכסן': {
+  [MENS_LEATHER_WALLET_HANDLES.large]: {
     title: 'ארנק עור גדול לגבר עם כיס רוכסן | Renato Angi – קלומית',
     description:
-      'ארנק עור גדול לגבר של Renato Angi, עם כיס רוכסן ומקום לשטרות, לכרטיסים ולקבלות. משלוח מהיום למחר.',
+      'ארנק גדול לגבר מעור שחור של Renato Angi, 9.5×12 ס״מ, עם תפרים לבנים וכיס רוכסן אחורי. מקום לשטרות, לכרטיסים ולקבלות. ₪420, משלוח מהיום למחר.',
   },
-  'ארנק-גבר-מעור-מבריק-עם-כיס-רוכסן': {
-    title: 'ארנק עור לגבר עם כיס רוכסן | Renato Angi – קלומית',
+  [MENS_LEATHER_WALLET_HANDLES.glossy]: {
+    title: 'ארנק לגבר עם רוכסן מעור מבריק | Renato Angi – קלומית',
     description:
-      'ארנק עור לגבר של Renato Angi בגימור מבריק, עם כיס רוכסן וחריצי כרטיסים. משלוח מהיום למחר.',
+      'ארנק לגבר עם רוכסן של Renato Angi: עור שחור מבריק, 8×9 ס״מ, חריצי כרטיסים בחזית, סגירת לחצן וכיס רוכסן אחורי למטבעות. ₪380, משלוח מהיום למחר.',
+  },
+  [MENS_LEATHER_WALLET_HANDLES.navy]: {
+    title: 'ארנק עור לגבר Mario Valentino עם RFID – כחול נייבי | קלומית',
+    description:
+      'ארנק עור לגבר של Mario Valentino בכחול נייבי, 10×8 ס״מ, עם 3 חריצי כרטיסים, תא מטבעות, חלון לתעודה והגנת RFID. ₪380, משלוח מהיום למחר.',
   },
   'תיק-צד-לגבר-מעור-שחור': {
     title: 'תיק צד לגבר מעור שחור | Renato Angi – קלומית',
@@ -41,6 +58,66 @@ export const PRODUCT_SEO_OVERRIDES: Record<string, ProductSeoOverride> = {
   },
 };
 
+/** Visible FAQ + FAQPage schema for the Renato Angi men's wallets. */
+export const PRODUCT_FAQS: Record<string, FaqItem[]> = {
+  [MENS_LEATHER_WALLET_HANDLES.small]: [
+    { question: 'האם הארנק נכנס לכיס?', answer: 'כן. המידה היא 8×9 ס״מ, והוא נכנס לכיס קדמי של מכנסיים.' },
+    { question: 'יש בו מקום לתעודת זהות?', answer: 'כן. יש דש פנימי עם חלון שקוף לתעודה או לרישיון נהיגה.' },
+    { question: 'איפה שמים מטבעות?', answer: 'בתא מטבעות עם דש סגירה. יש גם כיס רוכסן פנימי.' },
+    {
+      question: 'האם זה עור אמיתי?',
+      answer: 'כן. הארנק עשוי עור איטלקי, ובפנים מוטבע VERA PELLE – Genuine Leather.',
+    },
+    {
+      question: 'אפשר לקנות אותו כמתנה?',
+      answer: 'כן. ארנק לא דורש מידה. פריט במחיר מלא אפשר להחליף או לקבל עליו זיכוי תוך 14 יום.',
+    },
+    {
+      question: 'כמה זמן לוקח המשלוח?',
+      answer: 'משלוח עד הבית מהיום למחר. חינם בהזמנה מעל ₪500, ו־₪19 מתחת לסכום הזה.',
+    },
+  ],
+  [MENS_LEATHER_WALLET_HANDLES.large]: [
+    {
+      question: 'מה נכנס בארנק הגדול?',
+      answer: 'שטרות, כרטיסים וקבלות, ובכיס הרוכסן האחורי מטבעות או שטרות מקופלים.',
+    },
+    {
+      question: 'הוא נכנס לכיס?',
+      answer: 'הוא ארנק כיס, אבל גדול יותר מהדגמים של 8×9 ס״מ. לכיס קדמי צמוד עדיף אחד הארנקים הקטנים.',
+    },
+    { question: 'זה ארנק לגבר עם רוכסן?', answer: 'כן, יש בו כיס רוכסן אחורי.' },
+  ],
+  [MENS_LEATHER_WALLET_HANDLES.medium]: [
+    {
+      question: 'מה ההבדל בין הבינוני לקטן?',
+      answer: 'הבינוני גדול בסנטימטר בערך לכל כיוון (9×10 לעומת 8×9), עשוי עור מגורען, ואין בו חלון לתעודה.',
+    },
+    { question: 'יש תא נפרד למטבעות?', answer: 'כן, תא מטבעות עם דש סגירה.' },
+  ],
+  [MENS_LEATHER_WALLET_HANDLES.glossy]: [
+    { question: 'מה שמים בכיס הרוכסן?', answer: 'מטבעות או שטרות מקופלים.' },
+    { question: 'יש בו חלון לתעודה?', answer: 'לא. חלון לתעודה יש בארנק הקטן עם חלון התעודה.' },
+  ],
+};
+
+function decodeHandle(handle: string) {
+  try {
+    return decodeURIComponent(handle);
+  } catch {
+    return handle;
+  }
+}
+
 export function productSeoOverride(handle: string): ProductSeoOverride | undefined {
-  return PRODUCT_SEO_OVERRIDES[handle] ?? PRODUCT_SEO_OVERRIDES[decodeURIComponent(handle)];
+  return PRODUCT_SEO_OVERRIDES[handle] ?? PRODUCT_SEO_OVERRIDES[decodeHandle(handle)];
+}
+
+export function productFaqs(handle: string): FaqItem[] | undefined {
+  const faqs = PRODUCT_FAQS[handle] ?? PRODUCT_FAQS[decodeHandle(handle)];
+  return faqs?.length ? faqs : undefined;
+}
+
+export function isMensLeatherWalletHandle(handle: string): boolean {
+  return MENS_LEATHER_WALLET_HANDLE_SET.has(handle) || MENS_LEATHER_WALLET_HANDLE_SET.has(decodeHandle(handle));
 }

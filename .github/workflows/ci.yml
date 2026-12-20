@@ -31,6 +31,9 @@ jobs:
       - name: Sale pricing tests
         run: npx tsx --test lib/site-promotion.test.ts lib/product-sale.test.ts
 
+      - name: Men's wallet SEO tests
+        run: npx tsx --test lib/mens-wallets-seo.test.ts
+
       - name: Build
         run: npm run build
         env:

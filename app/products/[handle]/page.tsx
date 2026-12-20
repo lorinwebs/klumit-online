@@ -8,14 +8,16 @@ import JsonLd from '@/components/seo/JsonLd';
 import ProductBrowseLinks from '@/components/seo/ProductBrowseLinks';
 import { CATEGORY_PAGES, SUBCATEGORY_PAGES, type SubcategoryPage } from '@/lib/category-pages';
 import { brandPageForVendor, brandPath } from '@/lib/brand-pages';
-import { SITE_URL, generateProductJsonLd, generateBreadcrumbJsonLd } from '@/lib/seo';
-import { productSeoOverride } from '@/lib/product-seo';
+import { SITE_URL, generateProductJsonLd, generateBreadcrumbJsonLd, generateFaqJsonLd } from '@/lib/seo';
+import { productFaqs, productSeoOverride } from '@/lib/product-seo';
 import { isProductSoldOut } from '@/lib/product-availability';
 import { isDevOnlyProductHidden } from '@/lib/dev-only-products';
 import { matchesCatalogCategory } from '@/lib/product-search';
 import { matchesSubcategory } from '@/lib/products-server';
 import { guideLinksForProduct } from '@/lib/buying-guides';
 import { resolveModelSku } from '@/lib/product-sku';
+import { rankRelated } from '@/lib/related-products';
+import ProductFaq from '@/components/seo/ProductFaq';
 
 interface Product {
   id: string;
@@ -69,30 +71,6 @@ interface PageProps {
   params: Promise<{
     handle: string;
   }>;
-}
-
-const tagsWith = (product: Product, prefix: string) => (product.tags ?? []).filter((tag) => tag.startsWith(prefix));
-
-/** Same kind of item first (category, then bag type), then the same brand and material; never the other gender's. */
-function rankRelated(product: Product, candidates: Product[]): Product[] {
-  const category = Object.values(CATEGORY_PAGES).find((page) => matchesCatalogCategory(product, page.category))?.category;
-  const types = new Set(tagsWith(product, 'type:'));
-  const materials = new Set(tagsWith(product, 'material:'));
-  const gender = tagsWith(product, 'gender:')[0];
-  const score = (p: Product) => {
-    const otherGender = tagsWith(p, 'gender:')[0];
-    return (
-      (category && matchesCatalogCategory(p, category) ? 8 : 0) +
-      tagsWith(p, 'type:').filter((tag) => types.has(tag)).length * 4 +
-      (p.vendor && p.vendor === product.vendor ? 2 : 0) +
-      tagsWith(p, 'material:').filter((tag) => materials.has(tag)).length -
-      (gender && otherGender && gender !== otherGender ? 10 : 0)
-    );
-  };
-  return candidates
-    .map((p, index) => ({ p, index, score: score(p) }))
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .map(({ p }) => p);
 }
 
 /** The bag-type page the product's own name points to ("תיק כתף…" → תיקי כתף), else the first that lists it */
@@ -180,7 +158,7 @@ export default async function ProductPage({ params }: PageProps) {
         const productsData = await shopifyClient.request<{
           products: { edges: Array<{ node: Product }> };
         }>(PRODUCTS_QUERY, {
-          first: 50,
+          first: 100,
         });
         const allProducts = productsData.products.edges.map((edge) => edge.node);
         relatedProducts = rankRelated(
@@ -212,6 +190,7 @@ export default async function ProductPage({ params }: PageProps) {
     available: product.variants.edges.some((edge) => edge.node.availableForSale),
     productType: product.productType || '',
     tags: product.tags || [],
+    variants: variantNodes.map((variant) => ({ selectedOptions: variant.selectedOptions })),
   });
 
   const categoryPage = Object.values(CATEGORY_PAGES).find((page) =>
@@ -234,13 +213,16 @@ export default async function ProductPage({ params }: PageProps) {
     ...(categoryPage ? [{ href: categoryPage.path, label: categoryPage.heading }] : []),
     ...(brandPage ? [{ href: brandPath(brandPage), label: brandPage.heading ?? brandPage.name }] : []),
   ];
+  const faqs = productFaqs(handle) ?? [];
 
   return (
     <div className="min-h-screen flex flex-col bg-cream overflow-x-clip">
       <JsonLd data={productJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
+      {faqs.length > 0 && <JsonLd data={generateFaqJsonLd(faqs)} />}
       <Header />
       <ProductClient product={product} relatedProducts={relatedProducts} />
+      <ProductFaq items={faqs} />
       <ProductBrowseLinks links={browseLinks} />
       <Footer />
     </div>

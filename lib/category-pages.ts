@@ -110,10 +110,10 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
     category: 'wallets',
     path: '/wallets',
     name: 'ארנקים',
-    title: 'ארנקי עור לגבר ולאישה – קטן, מינימליסטי ועם רוכסן',
+    title: 'ארנקים לגבר ולאישה – ארנקי עור ומחזיקי כרטיסים',
     heading: 'ארנקי עור לגבר ולאישה',
     description:
-      'ארנקי עור לגבר ולאישה מאיטליה: ארנק קטן לגבר, ארנק לכרטיסי אשראי, ארנק מינימליסטי וארנק לגבר עם רוכסן. משלוח מהיום למחר, חינם מעל ₪500.',
+      'ארנקי עור לגבר של Renato Angi ו־Mario Valentino, ארנקי עור לאישה של Biasia ומחזיקי כרטיסים. ארנק קטן, קומפקטי, עם רוכסן או לכרטיסי אשראי. משלוח מהיום למחר.',
     intro:
       'ארנקי עור לגבר של Renato Angi מעור איטלקי: ארנק קטן עם חלון תעודה ותא מטבעות, ארנק בינוני, ארנק גדול עם כיס רוכסן וארנק עם כיס רוכסן אחורי. לצידם ארנק עור לגבר של Mario Valentino עם הגנת RFID, מחזיקי כרטיסים, וארנקי עור לאישה של Biasia. אפשר לראות אותם בבוטיק של קלומית ברחוב גאולה 45 בתל אביב, מאז 1983.',
     guideTitle: 'איך בוחרים ארנק',
@@ -123,7 +123,7 @@ export const CATEGORY_PAGES: Record<ProductCategory, CategoryPage> = {
         paragraphs: [
           'ארנק קטן לגבר נכנס לכיס קדמי ומתאים למי שרוצה ארנק מינימליסטי בלי נפח מיותר. יש דגמים עם חלון תעודה, חריצים לכרטיסי אשראי ותא מטבעות, וגם ארנק לגבר עם רוכסן לשטרות ולמטבעות. תיקי הצד לגבר נמצאים בעמוד התיקים והארנקים לגבר.',
         ],
-        links: [{ href: '/guides/mens-leather-wallets', label: 'מדריך: איך בוחרים ארנק עור לגבר' }],
+        links: [{ href: '/guides/mens-leather-wallets', label: 'ארנקי עור לגבר: איך בוחרים' }],
       },
       {
         heading: 'איזה ארנק מתאים לך?',
@@ -379,7 +379,7 @@ export const SUBCATEGORY_PAGES: SubcategoryPage[] = [
     featuredLinks: [
       { href: '/products/תיק-צד-לגבר-מעור-שחור', label: 'תיק צד לגבר מעור שחור' },
       { href: '/wallets', label: 'ארנקי עור לגבר' },
-      { href: '/guides/mens-leather-wallets', label: 'מדריך: ארנקי עור לגבר ומתנות' },
+      { href: '/guides/mens-leather-wallets', label: 'ארנקי עור לגבר: איך בוחרים' },
       { href: '/products/ארנק-גבר-קטן-מעור-עם-חלון-תעודה-ותא-מטבעות', label: 'ארנק עור קטן לגבר' },
       { href: '/bags/crossbody-bags', label: 'תיקי צד' },
     ],
