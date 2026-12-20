@@ -63,7 +63,7 @@ export default function CheckoutPage() {
     vendor: item.vendor,
   }));
   const localSubtotal = catalogLines.reduce((total, line) => total + line.unitPrice * line.quantity, 0);
-  // A sale that does not combine with coupons (Hanukkah, Mario Valentino) blocks the code
+  // A sale that does not combine with coupons (Hanukkah, Mario Valentino, New Year) blocks the code
   // only when every line is on that sale. A mixed cart still sends the code; the server
   // applies it to the other lines and keeps the sale at its own percent.
   const nonCombiningSaleLines = priceCartLines(catalogLines).filter(
