@@ -136,6 +136,13 @@ describe('product JSON-LD color and audience', () => {
       variants: [{ selectedOptions: [{ name: 'Title', value: 'Default Title' }] }],
     });
     assert.equal(jsonLd.color, 'כחול נייבי');
+    assert.equal(
+      detectProductColor({
+        title: 'ארנק עור לגבר Mario Valentino עם הגנת RFID – כחול נייבי',
+        description: 'מתאים גם כמתנה למי שמחפש צבע אחר. עור בטקסטורת סאפיאנו, כחול נייבי',
+      }),
+      'כחול נייבי'
+    );
     assert.deepEqual(jsonLd.audience, { '@type': 'PeopleAudience', suggestedGender: 'Male' });
     assert.equal(jsonLd.brand.name, 'Mario Valentino');
   });

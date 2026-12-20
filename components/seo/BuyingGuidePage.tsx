@@ -92,8 +92,24 @@ export default function BuyingGuidePage({ guide }: { guide: BuyingGuide }) {
               <h2 id="guide-comparison" className="mb-4 font-display text-2xl font-light text-espresso">
                 {guide.comparison.heading}
               </h2>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[36rem] border-y border-sand text-right text-[15px] text-stone-dark">
+              <ul className="divide-y divide-sand border-y border-sand md:hidden">
+                {guide.comparison.rows.map((row) => (
+                  <li key={row.href} className="py-4">
+                    <Link
+                      href={row.href}
+                      className="text-[15px] text-espresso underline decoration-sand-dark underline-offset-4 transition-colors hover:decoration-espresso"
+                    >
+                      {row.model}
+                    </Link>
+                    <p className="mt-1 text-sm text-stone-dark">
+                      {row.dimensions} · {row.price}
+                    </p>
+                    <p className="mt-1 text-sm leading-relaxed text-stone">{row.features}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full border-y border-sand text-right text-[15px] text-stone-dark">
                   <thead>
                     <tr className="border-b border-sand text-sm text-espresso">
                       <th className="py-3 pe-4 font-medium">דגם</th>

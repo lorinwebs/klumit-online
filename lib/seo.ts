@@ -95,7 +95,7 @@ export function detectProductColor(product: {
   if (tagged) return hebrewColor(tagged.slice(tagged.indexOf(':') + 1));
 
   const text = `${product.title}\n${product.description ?? ''}`;
-  const labeled = text.match(/צבע\s*:?\s*([^\n,.;]+)/);
+  const labeled = text.match(/צבע\s*:\s*([^\n,.;]+)/);
   if (labeled?.[1]) return hebrewColor(labeled[1]);
   return TITLE_COLORS.find((color) => text.includes(color));
 }
