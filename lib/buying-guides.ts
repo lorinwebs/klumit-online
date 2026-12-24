@@ -58,9 +58,9 @@ export const BUYING_GUIDES: BuyingGuide[] = [
     slug: 'mens-leather-wallets',
     path: '/guides/mens-leather-wallets',
     name: 'ארנקי עור לגבר',
-    title: 'ארנקי עור לגבר: קטן, מינימליסטי ועם רוכסן | קלומית',
+    title: 'ארנק עור לגבר – ארנק קטן, מינימליסטי ועם רוכסן | קלומית',
     description:
-      'איך בוחרים ארנק עור לגבר: ארנק קטן לגברים לכיס, ארנק מינימליסטי, ארנק לכרטיסי אשראי וארנק עם רוכסן. השוואת מידות ומחירים של Renato Angi ו־Mario Valentino.',
+      'ארנק עור לגבר לקנייה: ארנק קטן לכיס, ארנק מינימליסטי, ארנק לכרטיסי אשראי וארנק עם רוכסן. דגמים של Renato Angi ו־Mario Valentino, משלוח מהיום למחר.',
     heading: 'ארנקי עור לגבר: איך בוחרים',
     eyebrow: 'מדריך קנייה',
     intro: [
