@@ -15,6 +15,7 @@ Set these on the Railway service. Do not commit values.
 | `ADMIN_KEY` | yes | Bearer for `POST /notify`; `key` query for `/qr`, `/pair`, `/recent`. Also the bearer for `POST /admin/notify` when `ADMIN_API_TOKEN` is unset |
 | `ADMIN_API_TOKEN` | no | Dedicated bearer for `POST /admin/notify`. When set, that route no longer accepts `ADMIN_KEY` |
 | `FORWARD_TO` | no | Manager phone (digits, country code). Omitted `to` on `/admin/notify` sends here, via the learned JID / LID fallback |
+| `STAFF_WEBHOOK_PHONES` | no | Comma-separated staff phones (digits, country code), for example `972505368461`. These senders can trigger the Klumit bot. They are not the manager: their JIDs stay in `auth/staff-jids.json`, never in `auth/manager-jids.json`. `FORWARD_TO` is ignored if it appears in this list |
 | `PAIRING_PHONE` | no | Business number used for the 8-digit pairing code |
 | `AUTH_DIR` | no | Baileys auth files (default `./auth`) |
 | `PORT` | no | HTTP port (default `3000`) |
@@ -27,7 +28,7 @@ Set these on the Railway service. Do not commit values.
 | `SHOPIFY_ADMIN_API_VERSION` | no | Admin API version for coupons (default `2026-10`) |
 | `FASHIONAI_WEBHOOK_URL` | with its secret | `POST` target when Mor's own message starts with `פאשן`, `fashion`, or `dmi`. Sent once |
 | `FASHIONAI_WEBHOOK_SECRET` | with its URL | Bearer token for that `POST`. Never written to logs. If either variable is missing, FashionAI is not called |
-| `KLUMIT_BOT_WEBHOOK_URL` | with its secret | `POST` target for Mor's other messages (approvals and instructions) |
+| `KLUMIT_BOT_WEBHOOK_URL` | with its secret | `POST` target for Mor's other messages (approvals and instructions) and for staff inventory updates |
 | `KLUMIT_BOT_WEBHOOK_SECRET` | with its URL | Bearer token for that `POST`. If either variable is missing, the Klumit bot is not called |
 
 The process exits on startup if `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `ADMIN_KEY` is missing. A Baileys decrypt or retry failure (`SessionError`, `MessageCounterError`, or an internal `bad-request` 400 from `sendRetryRequest` / `sendPeerDataOperationMessage`, including undecryptable `fromMe` and `@lid` messages) is logged and does not exit, so the bridge keeps forwarding and can reconnect. Any other unhandled error still exits. `POST /admin/notify` itself returns **503** if the bearer it would check is empty, and **401** if the header does not match. Comparison is constant-time.
@@ -72,7 +73,7 @@ Inbound messages from Mor are saved first, then routed once. Mor is `from_me` fa
 2. Starts with `פאשן`, `fashion`, or `dmi` (case-insensitive, leading whitespace ignored) — `POST` to `FASHIONAI_WEBHOOK_URL` with `Authorization: Bearer ${FASHIONAI_WEBHOOK_SECRET}`.
 3. Any other message from Mor, such as `מאושר אבל לא בשבת` — `POST` to `KLUMIT_BOT_WEBHOOK_URL` with `Authorization: Bearer ${KLUMIT_BOT_WEBHOOK_SECRET}`.
 
-Customer messages, group chats, and echoes from the linked phone (`from_me` true) are never posted. Each target is skipped unless both its URL and secret are set. The request times out after 10 seconds. A failed call is logged without the secret and does not undo the Supabase row or stop the bridge.
+Customer messages, group chats, and echoes from the linked phone (`from_me` true) are never posted on this Mor path. Each target is skipped unless both its URL and secret are set. The request times out after 10 seconds. A failed call is logged without the secret and does not undo the Supabase row or stop the bridge.
 
 ```json
 {
@@ -88,6 +89,42 @@ Customer messages, group chats, and echoes from the linked phone (`from_me` true
 ```
 
 `target` is `fashionai` or `klumit`. `timestamp` is the WhatsApp message time as ISO-8601.
+
+## Staff inventory updates
+
+Staff listed in `STAFF_WEBHOOK_PHONES` (starting with Moshe Hayat, `972505368461`) can send free-language inventory updates to the business WhatsApp. Those messages are saved, then posted to `KLUMIT_BOT_WEBHOOK_URL`. A photo of a bag, with or without a caption, still triggers the webhook.
+
+Staff stay separate from Mor (`FORWARD_TO`):
+
+- Staff JIDs and LIDs are stored in `auth/staff-jids.json`. They are never written to `auth/manager-jids.json`, so customer chats are never forwarded to staff.
+- Staff messages are not forwarded to Mor as customer messages.
+- `תגיב` customer replies and `פאשן` / `fashion` / `dmi` FashionAI routing run only for Mor. The same text from staff is posted to the Klumit bot as a normal staff message.
+- WhatsApp `@lid` senders are matched after the staff phone is resolved (`onWhatsApp`, LID mapping) or seen. Later `@lid`-only messages from that staff member still match.
+- Group chats and `from_me` echoes are ignored.
+
+The Klumit bot `POST` uses the same bearer secret as Mor. Payload:
+
+```json
+{
+  "event": "staff_whatsapp_message",
+  "target": "klumit",
+  "messageId": "wamid...",
+  "chatJid": "972505368461@s.whatsapp.net",
+  "senderPhone": "972505368461",
+  "senderName": "Moshe Hayat",
+  "senderRole": "staff",
+  "senderJid": "972505368461@s.whatsapp.net",
+  "body": "נכנס תיק שחור",
+  "timestamp": "2026-12-25T09:00:00.000Z",
+  "messageType": "image",
+  "hasMedia": true,
+  "mediaPath": "972505368461/wamid....jpg",
+  "mediaUrl": "https://<project>.supabase.co/storage/v1/object/sign/klumit-whatsapp-media/...",
+  "mediaMime": "image/jpeg"
+}
+```
+
+`body` is the text or image caption, or `""` for a photo with no caption. `hasMedia` is true when WhatsApp attached media. `mediaPath` is the private Supabase object path from the existing upload, or `null` if that upload failed. `mediaUrl` is a signed URL for that object, valid for 24 hours, or `null` when no path is available. Text-only messages send `hasMedia: false` and null media fields.
 
 ## Personal coupons
 

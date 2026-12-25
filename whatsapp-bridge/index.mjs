@@ -25,10 +25,20 @@ import {
 } from './admin-notify.mjs';
 import { handlePersonalCouponMessage } from './coupon-flow.mjs';
 import { createSupabaseCouponStore } from './coupon-store.mjs';
-import { MOR_FORWARD_PHONE, isMorInbound } from './fashion-command.mjs';
+import { MOR_FORWARD_PHONE, MOR_MANAGER_LID, isMorInbound } from './fashion-command.mjs';
 import { dispatchMorWhatsAppWebhook } from './mor-webhook.mjs';
 import { installProcessGuard } from './process-guard.mjs';
 import { createShopifyDiscountClient } from './shopify-discount.mjs';
+import {
+  STAFF_MEDIA_URL_TTL_SEC,
+  addStaffJid,
+  dispatchStaffWhatsAppWebhook,
+  emptyStaffMapping,
+  parseStaffMapping,
+  parseStaffPhones,
+  staffJidCandidates,
+  staffPhoneFromIdentity,
+} from './staff-webhook.mjs';
 
 const {
   SUPABASE_URL,
@@ -60,6 +70,7 @@ function adminNotifyToken() {
 const FORWARD_PHONE = normalizePhone(FORWARD_TO);
 const FORWARD_JID = `${FORWARD_PHONE}@s.whatsapp.net`;
 const DEFAULT_PAIRING_PHONE = normalizePhone(PAIRING_PHONE);
+const STAFF_PHONES = parseStaffPhones(process.env.STAFF_WEBHOOK_PHONES, { excludePhone: FORWARD_PHONE });
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
@@ -82,6 +93,11 @@ console.log(
     ? 'Klumit bot webhook forwarding enabled'
     : 'Klumit bot webhook forwarding disabled'
 );
+console.log(
+  STAFF_PHONES.length
+    ? `Staff webhook senders configured: ${STAFF_PHONES.length}`
+    : 'Staff webhook senders disabled'
+);
 
 const REPLY_CMD = /^\s*תגיב\s+([\s\S]+)$/;
 
@@ -90,6 +106,14 @@ const MANAGER_FILE = path.join(AUTH_DIR, 'manager-jids.json');
 const managerJids = new Set();
 /** Message ids already handed to one Mor webhook. A redelivery does not POST again. */
 const morWebhookIds = new Set();
+
+// Staff JIDs / LIDs stay in a separate file so customer chats are never forwarded to staff.
+const STAFF_FILE = path.join(AUTH_DIR, 'staff-jids.json');
+let staffMapping = emptyStaffMapping();
+const staffWebhookIds = new Set();
+let staffLookupDone = false;
+let staffLookupAt = 0;
+const STAFF_LOOKUP_COOLDOWN_MS = 60_000;
 
 async function loadManagerJids() {
   try {
@@ -109,6 +133,47 @@ async function rememberManagerJid(jid) {
   } catch (e) {
     console.error('failed to persist manager jids', e?.message || e);
   }
+}
+
+async function persistStaffJids() {
+  await mkdir(AUTH_DIR, { recursive: true });
+  await writeFile(STAFF_FILE, JSON.stringify(staffMapping, null, 2));
+}
+
+async function loadStaffJids() {
+  try {
+    staffMapping = parseStaffMapping(JSON.parse(await readFile(STAFF_FILE, 'utf8')));
+  } catch {
+    staffMapping = emptyStaffMapping();
+  }
+  for (const phone of STAFF_PHONES) addStaffJid(staffMapping, phone, `${phone}@s.whatsapp.net`);
+}
+
+function isReservedManagerJid(jid) {
+  if (!jid) return false;
+  const bare = String(jid).replace(/:\d+(?=@)/, '');
+  return (
+    managerJids.has(jid) ||
+    managerJids.has(bare) ||
+    jid === FORWARD_JID ||
+    bare === FORWARD_JID ||
+    bare === MOR_MANAGER_LID
+  );
+}
+
+async function rememberStaffJid(phone, jid) {
+  if (!STAFF_PHONES.includes(phone) || !jid || isReservedManagerJid(jid)) return;
+  if (!addStaffJid(staffMapping, phone, jid)) return;
+  console.log('learned staff jid', phone, jid);
+  try {
+    await persistStaffJids();
+  } catch (e) {
+    console.error('failed to persist staff jids', e?.message || e);
+  }
+}
+
+async function rememberStaffIdentity(phone, jids) {
+  for (const jid of staffJidCandidates(jids)) await rememberStaffJid(phone, jid);
 }
 
 let currentQr = null;
@@ -295,6 +360,85 @@ async function lookupOnWhatsApp(sock, phone, failLabel) {
   }
 }
 
+function pnFromLid(sock, lid) {
+  try {
+    const mapped = sock.signalRepository?.lidMapping?.getPNForLID?.(lid);
+    if (!mapped) return null;
+    const jid = typeof mapped === 'string' ? mapped : mapped?.jid || mapped?.pn || null;
+    if (!jid) return null;
+    const direct = phoneOf(jid);
+    if (direct) return direct;
+    const digits = normalizePhone(String(jid).split('@')[0]);
+    return digits.length >= 8 && digits.length <= 15 ? digits : null;
+  } catch {
+    return null;
+  }
+}
+
+async function signedMediaUrl(mediaPath) {
+  if (!mediaPath) return null;
+  try {
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(mediaPath, STAFF_MEDIA_URL_TTL_SEC);
+    if (error) throw error;
+    return data?.signedUrl || null;
+  } catch (e) {
+    console.warn('staff media signed url failed', e?.message || e);
+    return null;
+  }
+}
+
+/** Resolve configured staff phones to PN / LID JIDs so later @lid-only messages still match. */
+async function resolveStaffIdentities(sock) {
+  if (!sock || !STAFF_PHONES.length) return;
+  for (const phone of STAFF_PHONES) {
+    const pnJid = `${phone}@s.whatsapp.net`;
+    await rememberStaffJid(phone, pnJid);
+    const mappedLid = lidFromMapping(sock, pnJid);
+    if (mappedLid) await rememberStaffJid(phone, mappedLid);
+    const lookup = await lookupOnWhatsApp(sock, phone, 'onWhatsApp(staff) failed');
+    if (lookup?.jid) await rememberStaffJid(phone, lookup.jid);
+    if (lookup?.lid) await rememberStaffJid(phone, normalizeLid(lookup.lid));
+  }
+  staffLookupDone = STAFF_PHONES.every((phone) =>
+    (staffMapping.byPhone[phone] || []).some((jid) => String(jid).endsWith('@lid'))
+  );
+}
+
+async function identifyStaffSender(sock, { fromMe, isGroup, senderPhone, chatJid, senderJid, jidCandidates }) {
+  if (!STAFF_PHONES.length || fromMe || isGroup) return null;
+
+  let resolvedPhone = senderPhone;
+  if (!resolvedPhone) {
+    for (const jid of staffJidCandidates([senderJid, chatJid, ...(jidCandidates || [])])) {
+      if (String(jid).endsWith('@lid')) {
+        resolvedPhone = pnFromLid(sock, jid);
+        if (resolvedPhone) break;
+      }
+    }
+  }
+
+  const identity = {
+    fromMe,
+    isGroup,
+    senderPhone,
+    chatJid,
+    senderJid,
+    resolvedPhone,
+    staffPhones: STAFF_PHONES,
+    staffMapping,
+  };
+  let phone = staffPhoneFromIdentity(identity);
+  if (phone) return phone;
+
+  const lidOnly = !senderPhone && [chatJid, senderJid, ...(jidCandidates || [])].some((jid) => String(jid || '').includes('@lid'));
+  if (lidOnly && !staffLookupDone && Date.now() - staffLookupAt > STAFF_LOOKUP_COOLDOWN_MS) {
+    staffLookupAt = Date.now();
+    await resolveStaffIdentities(sock);
+    phone = staffPhoneFromIdentity({ ...identity, staffMapping });
+  }
+  return phone;
+}
+
 /** Candidate JIDs for Mor, in preference order (learned chat / LID / PN). */
 async function listForwardTargets(sock) {
   // Prefer JIDs learned when Mor already wrote to the business WhatsApp
@@ -381,8 +525,8 @@ async function handleMessage(sock, msg, upsertType) {
   const jidCandidates = fromMe
     ? [sock.user?.id]
     : isGroup
-      ? [key.participantAlt, key.participantPn, key.participant]
-      : [key.remoteJidAlt, key.senderPn, chatJid];
+      ? [key.participantAlt, key.participantPn, key.participant, key.participantLid]
+      : [key.remoteJidAlt, key.senderPn, key.senderLid, chatJid];
   // Prefer phone JIDs; fall back to LID (@lid) which WhatsApp uses more now
   const senderJid =
     jidCandidates.find((jid) => jid?.endsWith('@s.whatsapp.net')) ||
@@ -451,16 +595,18 @@ async function handleMessage(sock, msg, upsertType) {
 
   // Media: download once, keep in Storage, reuse for the forward
   let buffer = null;
+  let mediaPath = null;
   if (parsed.media) {
     try {
       buffer = await downloadMediaMessage(msg, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
       const ext = (parsed.media.mime || 'application/octet-stream').split('/')[1]?.split(';')[0] || 'bin';
-      const path = `${(senderPhone || chatJid).replace(/[^\w.-]/g, '_')}/${key.id}.${ext}`;
+      const objectPath = `${(senderPhone || chatJid).replace(/[^\w.-]/g, '_')}/${key.id}.${ext}`;
       const { error: uploadError } = await supabase.storage
         .from(BUCKET)
-        .upload(path, buffer, { contentType: parsed.media.mime, upsert: true });
+        .upload(objectPath, buffer, { contentType: parsed.media.mime, upsert: true });
       if (uploadError) throw uploadError;
-      await supabase.from(TABLE).update({ media_path: path }).eq('id', rowId);
+      mediaPath = objectPath;
+      await supabase.from(TABLE).update({ media_path: objectPath }).eq('id', rowId);
     } catch (e) {
       console.error('media download/upload failed', key.id, e?.message || e);
     }
@@ -529,6 +675,54 @@ async function handleMessage(sock, msg, upsertType) {
       if (result.target) noteEvent('mor_webhook', { target: result.target, sent: !!result.sent });
     } catch (e) {
       console.error('mor webhook failed', e?.name || 'error');
+    }
+    return;
+  }
+
+  // Staff inventory updates → Klumit bot only. Never learned as manager, never forwarded to Mor,
+  // and never run through תגיב / FashionAI.
+  const staffPhone = await identifyStaffSender(sock, {
+    fromMe,
+    isGroup,
+    senderPhone,
+    chatJid,
+    senderJid,
+    jidCandidates,
+  });
+  if (staffPhone) {
+    await rememberStaffIdentity(staffPhone, [chatJid, senderJid, ...jidCandidates]);
+    noteEvent('staff_message', { senderPhone: staffPhone, type: parsed.type });
+    try {
+      const mediaUrl = mediaPath ? await signedMediaUrl(mediaPath) : null;
+      const result = await dispatchStaffWhatsAppWebhook({
+        fresh: Boolean(inserted?.length),
+        seenIds: staffWebhookIds,
+        identity: {
+          fromMe,
+          isGroup,
+          senderPhone: staffPhone,
+          chatJid,
+          senderJid,
+          staffPhones: STAFF_PHONES,
+          staffMapping,
+        },
+        body: parsed.text || '',
+        messageId: key.id,
+        chatJid,
+        senderPhone: staffPhone,
+        senderName,
+        senderJid: senderJid || chatJid,
+        timestamp: waTimestamp,
+        hasMedia: Boolean(parsed.media),
+        mediaPath,
+        mediaUrl,
+        mediaMime: parsed.media?.mime || null,
+        messageType: parsed.type,
+        env: process.env,
+      });
+      noteEvent('staff_webhook', { sent: !!result.sent, reason: result.reason || null });
+    } catch (e) {
+      console.error('staff webhook failed', e?.name || 'error');
     }
     return;
   }
@@ -649,10 +843,13 @@ async function start() {
       currentQr = null;
       clearPairingState();
       status = 'connected';
+      staffLookupDone = false;
+      staffLookupAt = 0;
       console.log('WhatsApp connected as', sock.user?.id);
       resolveForwardJid(sock)
         .then((jid) => console.log('forward target resolved', jid))
         .catch((e) => console.warn('forward resolve failed', e?.message || e));
+      resolveStaffIdentities(sock).catch((e) => console.warn('staff resolve failed', e?.message || e));
     }
     if (connection === 'close') {
       if (activeSock === sock) activeSock = null;
@@ -858,7 +1055,7 @@ http
   })
   .listen(Number(PORT), () => console.log(`bridge listening on :${PORT}`));
 
-loadManagerJids()
+Promise.all([loadManagerJids(), loadStaffJids()])
   .then(start)
   .catch((e) => {
     console.error('fatal', e);
