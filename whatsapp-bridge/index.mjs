@@ -27,6 +27,12 @@ import { handlePersonalCouponMessage } from './coupon-flow.mjs';
 import { createSupabaseCouponStore } from './coupon-store.mjs';
 import { MOR_FORWARD_PHONE, MOR_MANAGER_LID, isMorInbound } from './fashion-command.mjs';
 import { dispatchMorWhatsAppWebhook } from './mor-webhook.mjs';
+import {
+  messageContentKeys,
+  messageWithUnwrappedContent,
+  parseMessageContent,
+  quotedStanzaId,
+} from './message-content.mjs';
 import { installProcessGuard } from './process-guard.mjs';
 import { createShopifyDiscountClient } from './shopify-discount.mjs';
 import {
@@ -247,42 +253,9 @@ function clearPairingState() {
 // Message parsing
 // ---------------------------------------------------------------------------
 
-function unwrap(message) {
-  let m = message;
-  for (let i = 0; i < 4 && m; i++) {
-    const inner =
-      m.ephemeralMessage?.message ||
-      m.viewOnceMessage?.message ||
-      m.viewOnceMessageV2?.message ||
-      m.documentWithCaptionMessage?.message;
-    if (!inner) break;
-    m = inner;
-  }
-  return m;
-}
-
 /** Returns { type, text, media?: { kind, mime, fileName } } or null for non-content messages. */
 function parse(m) {
-  if (!m) return null;
-  if (m.conversation) return { type: 'text', text: m.conversation };
-  if (m.extendedTextMessage) return { type: 'text', text: m.extendedTextMessage.text || '' };
-  if (m.imageMessage) return { type: 'image', text: m.imageMessage.caption || '', media: { kind: 'image', mime: m.imageMessage.mimetype } };
-  if (m.videoMessage) return { type: 'video', text: m.videoMessage.caption || '', media: { kind: 'video', mime: m.videoMessage.mimetype } };
-  if (m.audioMessage) return { type: 'audio', text: '', media: { kind: 'audio', mime: m.audioMessage.mimetype, ptt: !!m.audioMessage.ptt } };
-  if (m.documentMessage) {
-    return {
-      type: 'document',
-      text: m.documentMessage.caption || '',
-      media: { kind: 'document', mime: m.documentMessage.mimetype, fileName: m.documentMessage.fileName || 'file' },
-    };
-  }
-  if (m.stickerMessage) return { type: 'sticker', text: '', media: { kind: 'sticker', mime: m.stickerMessage.mimetype } };
-  if (m.locationMessage) {
-    const { degreesLatitude: lat, degreesLongitude: lng } = m.locationMessage;
-    return { type: 'location', text: `https://maps.google.com/?q=${lat},${lng}` };
-  }
-  if (m.contactMessage) return { type: 'contact', text: m.contactMessage.displayName || m.contactMessage.vcard || '' };
-  return null; // reactions, protocol messages, key distribution, etc.
+  return parseMessageContent(m);
 }
 
 function phoneOf(jid) {
@@ -510,14 +483,22 @@ async function handleMessage(sock, msg, upsertType) {
   if (!key?.id || !key.remoteJid) return;
   if (key.remoteJid === 'status@broadcast' || key.remoteJid.endsWith('@newsletter')) return;
 
-  const rawMessage = unwrap(msg.message);
-  const parsed = parse(rawMessage);
+  const parsed = parse(msg.message);
   if (!parsed) {
+    const keys = messageContentKeys(msg.message);
     noteEvent('ignored_unparsed', { upsertType, chat: key.remoteJid?.slice?.(0, 24) });
+    console.log(
+      'ignored unparsed message',
+      upsertType,
+      String(key.remoteJid || '').slice(0, 32),
+      msg.messageStubType || '',
+      keys.raw.join(',') || 'no-content',
+      keys.inner.join(',')
+    );
     return;
   }
 
-  const quotedId = rawMessage?.extendedTextMessage?.contextInfo?.stanzaId || null;
+  const quotedId = quotedStanzaId(msg.message);
 
   const chatJid = key.remoteJid;
   const isGroup = chatJid.endsWith('@g.us');
@@ -598,7 +579,12 @@ async function handleMessage(sock, msg, upsertType) {
   let mediaPath = null;
   if (parsed.media) {
     try {
-      buffer = await downloadMediaMessage(msg, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
+      buffer = await downloadMediaMessage(
+        messageWithUnwrappedContent(msg),
+        'buffer',
+        {},
+        { logger, reuploadRequest: sock.updateMediaMessage }
+      );
       const ext = (parsed.media.mime || 'application/octet-stream').split('/')[1]?.split(';')[0] || 'bin';
       const objectPath = `${(senderPhone || chatJid).replace(/[^\w.-]/g, '_')}/${key.id}.${ext}`;
       const { error: uploadError } = await supabase.storage
@@ -721,6 +707,7 @@ async function handleMessage(sock, msg, upsertType) {
         env: process.env,
       });
       noteEvent('staff_webhook', { sent: !!result.sent, reason: result.reason || null });
+      console.log('staff webhook', result.sent ? 'sent' : result.reason || 'skipped', staffPhone, parsed.type);
     } catch (e) {
       console.error('staff webhook failed', e?.name || 'error');
     }
@@ -865,10 +852,45 @@ async function start() {
     }
   });
 
+  const flushBufferedEvents = () => {
+    try {
+      if (sock.ev?.isBuffering?.()) sock.ev.flush();
+    } catch (e) {
+      console.warn('event buffer flush failed', e?.message || e);
+    }
+  };
+
   sock.ev.on('messages.upsert', ({ messages, type }) => {
-    for (const msg of messages) {
+    flushBufferedEvents();
+    console.log('messages.upsert', type || 'unknown', Array.isArray(messages) ? messages.length : 0);
+    for (const msg of messages || []) {
       handleMessage(sock, msg, type).catch((e) => console.error('handleMessage error', e?.message || e));
     }
+  });
+
+  // Placeholder resends and edits can arrive as updates after an empty upsert.
+  sock.ev.on('messages.update', (updates) => {
+    flushBufferedEvents();
+    for (const entry of updates || []) {
+      if (!entry?.update?.message || !entry.key?.id) continue;
+      handleMessage(
+        sock,
+        {
+          key: entry.key,
+          message: entry.update.message,
+          messageTimestamp: entry.update.messageTimestamp || Math.floor(Date.now() / 1000),
+          pushName: entry.update.pushName || null,
+        },
+        'notify'
+      ).catch((e) => console.error('handleMessage error', e?.message || e));
+    }
+  });
+
+  const bufferWatch = setInterval(flushBufferedEvents, 10_000);
+  bufferWatch.unref?.();
+  sock.ev.on('connection.update', ({ connection }) => {
+    if (connection === 'open') flushBufferedEvents();
+    if (connection === 'close') clearInterval(bufferWatch);
   });
 }
 
