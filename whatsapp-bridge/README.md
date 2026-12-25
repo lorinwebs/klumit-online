@@ -100,6 +100,7 @@ Staff stay separate from Mor (`FORWARD_TO`):
 - Staff messages are not forwarded to Mor as customer messages.
 - `תגיב` customer replies and `פאשן` / `fashion` / `dmi` FashionAI routing run only for Mor. The same text from staff is posted to the Klumit bot as a normal staff message.
 - WhatsApp `@lid` senders are matched after the staff phone is resolved (`onWhatsApp`, LID mapping) or seen. Later `@lid`-only messages from that staff member still match.
+- Disappearing-message chats wrap content in `ephemeralMessage` (and Baileys also uses view-once, edited, and document-with-caption envelopes). The bridge unwraps those before parsing text, captions, or media, for staff and for Mor.
 - Group chats and `from_me` echoes are ignored.
 
 The Klumit bot `POST` uses the same bearer secret as Mor. Payload:
