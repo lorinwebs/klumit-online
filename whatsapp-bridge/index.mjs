@@ -26,6 +26,15 @@ import {
 import { handlePersonalCouponMessage } from './coupon-flow.mjs';
 import { createSupabaseCouponStore } from './coupon-store.mjs';
 import { MOR_FORWARD_PHONE, MOR_MANAGER_LID, isMorInbound } from './fashion-command.mjs';
+import {
+  inboundForwardDecision,
+  isBroadcastOrNewsletterJid,
+  isGroupInbound,
+  isUndecryptableStub,
+  messageAgeMs,
+  shouldForwardCustomerToManager,
+  staffWebhookShouldPost,
+} from './inbound-routing.mjs';
 import { dispatchMorWhatsAppWebhook } from './mor-webhook.mjs';
 import {
   messageContentKeys,
@@ -34,6 +43,7 @@ import {
   quotedStanzaId,
 } from './message-content.mjs';
 import { installProcessGuard } from './process-guard.mjs';
+import { handleResetSessionsHttp, SESSION_RESET_FLUSH_MS } from './session-reset.mjs';
 import { createShopifyDiscountClient } from './shopify-discount.mjs';
 import {
   STAFF_MEDIA_URL_TTL_SEC,
@@ -191,6 +201,8 @@ let pairingRequestedForSession = false;
 let status = 'starting';
 let activeSock = null;
 let liveSock = null; // socket while connecting (needed for requestPairingCode before "open")
+let sessionWritesPaused = false;
+let sessionResetInProgress = false;
 let resolvedForwardJid = FORWARD_JID;
 /** Last inbound/forward breadcrumb for / health checks (no message bodies). */
 let lastEvent = null;
@@ -481,12 +493,17 @@ async function deliverNotification(sock, message, to) {
 async function handleMessage(sock, msg, upsertType) {
   const key = msg.key;
   if (!key?.id || !key.remoteJid) return;
-  if (key.remoteJid === 'status@broadcast' || key.remoteJid.endsWith('@newsletter')) return;
+  if (isBroadcastOrNewsletterJid(key.remoteJid) || isBroadcastOrNewsletterJid(key.remoteJidAlt)) return;
 
   const parsed = parse(msg.message);
   if (!parsed) {
+    // Ciphertext stubs and other no-content copies must not claim this id.
+    // A later readable upsert/update with the same id still has to be handled.
     const keys = messageContentKeys(msg.message);
-    noteEvent('ignored_unparsed', { upsertType, chat: key.remoteJid?.slice?.(0, 24) });
+    noteEvent(isUndecryptableStub(msg) ? 'ignored_undecryptable' : 'ignored_unparsed', {
+      upsertType,
+      chat: key.remoteJid?.slice?.(0, 24),
+    });
     console.log(
       'ignored unparsed message',
       upsertType,
@@ -501,7 +518,7 @@ async function handleMessage(sock, msg, upsertType) {
   const quotedId = quotedStanzaId(msg.message);
 
   const chatJid = key.remoteJid;
-  const isGroup = chatJid.endsWith('@g.us');
+  const isGroup = isGroupInbound({ ...key, chatJid });
   const fromMe = !!key.fromMe;
   const jidCandidates = fromMe
     ? [sock.user?.id]
@@ -545,7 +562,7 @@ async function handleMessage(sock, msg, upsertType) {
       },
       { onConflict: 'wa_message_id', ignoreDuplicates: true }
     )
-    .select('id, forwarded_at, forward_error');
+    .select('id, forwarded_at, forward_error, created_at, wa_timestamp');
 
   if (error) {
     noteEvent('db_error', { message: error.message.slice(0, 160) });
@@ -554,12 +571,16 @@ async function handleMessage(sock, msg, upsertType) {
 
   let rowId = inserted?.[0]?.id;
   let alreadyForwarded = !!inserted?.[0]?.forwarded_at;
+  let rowForwardedAt = inserted?.[0]?.forwarded_at || null;
+  let rowCreatedAt = inserted?.[0]?.created_at || null;
+  let rowWaTimestamp = inserted?.[0]?.wa_timestamp || waTimestamp;
+  const insertedNew = Boolean(inserted?.length);
 
   // Duplicate message id: still retry forward if the first attempt never succeeded
   if (!inserted?.length) {
     const { data: existing, error: existingError } = await supabase
       .from(TABLE)
-      .select('id, forwarded_at, forward_error')
+      .select('id, forwarded_at, forward_error, created_at, wa_timestamp')
       .eq('wa_message_id', key.id)
       .maybeSingle();
     if (existingError) throw new Error(`DB lookup failed: ${existingError.message}`);
@@ -569,6 +590,9 @@ async function handleMessage(sock, msg, upsertType) {
     }
     rowId = existing.id;
     alreadyForwarded = false;
+    rowForwardedAt = existing.forwarded_at || null;
+    rowCreatedAt = existing.created_at || null;
+    rowWaTimestamp = existing.wa_timestamp || waTimestamp;
     noteEvent('duplicate_retry_forward', { waId: key.id.slice(0, 12), prevError: existing.forward_error?.slice?.(0, 80) });
   }
 
@@ -608,13 +632,30 @@ async function handleMessage(sock, msg, upsertType) {
     noteEvent('skip_upsert_type', { upsertType });
     return;
   }
-  // History replay often uses append — only forward append if the message is fresh
-  if (upsertType === 'append') {
-    const ts = Number(String(msg.messageTimestamp)) * 1000;
-    if (!Number.isFinite(ts) || Date.now() - ts > 3 * 60_000) {
-      noteEvent('skip_old_append', { ageSec: Number.isFinite(ts) ? Math.round((Date.now() - ts) / 1000) : null });
-      return;
-    }
+
+  // Identify staff before the append-age gate. Decrypt retries and reconnects
+  // often redeliver staff messages as `append` minutes or hours later.
+  const staffPhone = await identifyStaffSender(sock, {
+    fromMe,
+    isGroup,
+    senderPhone,
+    chatJid,
+    senderJid,
+    jidCandidates,
+  });
+  const ageMs = messageAgeMs(msg.messageTimestamp);
+  const forwardDecision = inboundForwardDecision({
+    upsertType,
+    messageTimestamp: msg.messageTimestamp,
+    fromMe,
+    isStaff: Boolean(staffPhone),
+  });
+  if (!forwardDecision.forward) {
+    noteEvent(forwardDecision.reason, {
+      ageSec: ageMs == null ? null : Math.round(ageMs / 1000),
+      staff: Boolean(staffPhone),
+    });
+    return;
   }
 
   // Messages from the manager himself → commands, never forwarded back to him.
@@ -667,21 +708,27 @@ async function handleMessage(sock, msg, upsertType) {
 
   // Staff inventory updates → Klumit bot only. Never learned as manager, never forwarded to Mor,
   // and never run through תגיב / FashionAI.
-  const staffPhone = await identifyStaffSender(sock, {
-    fromMe,
-    isGroup,
-    senderPhone,
-    chatJid,
-    senderJid,
-    jidCandidates,
-  });
   if (staffPhone) {
     await rememberStaffIdentity(staffPhone, [chatJid, senderJid, ...jidCandidates]);
-    noteEvent('staff_message', { senderPhone: staffPhone, type: parsed.type });
+    noteEvent('staff_message', {
+      senderPhone: staffPhone,
+      type: parsed.type,
+      catchup: forwardDecision.reason === 'staff_catchup',
+    });
     try {
       const mediaUrl = mediaPath ? await signedMediaUrl(mediaPath) : null;
+      // `forwarded_at` is the persisted marker. A late append whose first copy
+      // was saved but never posted must still fire once; a restart must not
+      // post again after `forwarded_at` is set.
+      const shouldPost = staffWebhookShouldPost({
+        inserted: insertedNew,
+        forwardedAt: rowForwardedAt,
+        createdAt: rowCreatedAt,
+        waTimestamp: rowWaTimestamp,
+        decisionReason: forwardDecision.reason,
+      });
       const result = await dispatchStaffWhatsAppWebhook({
-        fresh: Boolean(inserted?.length),
+        fresh: shouldPost,
         seenIds: staffWebhookIds,
         identity: {
           fromMe,
@@ -706,6 +753,20 @@ async function handleMessage(sock, msg, upsertType) {
         messageType: parsed.type,
         env: process.env,
       });
+      if (result.sent) {
+        await supabase
+          .from(TABLE)
+          .update({
+            forwarded_at: new Date().toISOString(),
+            forward_error: null,
+          })
+          .eq('id', rowId);
+      } else if (result.reason && result.reason !== 'not_routed' && result.reason !== 'unconfigured' && result.reason !== 'duplicate') {
+        await supabase
+          .from(TABLE)
+          .update({ forward_error: String(result.reason).slice(0, 500) })
+          .eq('id', rowId);
+      }
       noteEvent('staff_webhook', { sent: !!result.sent, reason: result.reason || null });
       console.log('staff webhook', result.sent ? 'sent' : result.reason || 'skipped', staffPhone, parsed.type);
     } catch (e) {
@@ -714,12 +775,31 @@ async function handleMessage(sock, msg, upsertType) {
     return;
   }
 
+  // Group / broadcast / newsletter chats are never forwarded to Mor.
+  // 1:1 customer DMs still are, including media and captions.
+  if (
+    isGroup ||
+    !shouldForwardCustomerToManager({
+      key: { ...key, chatJid },
+      fromMe,
+      isStaff: Boolean(staffPhone),
+      isManager,
+    })
+  ) {
+    noteEvent('skip_group_forward', {
+      chat: String(chatJid).slice(0, 32),
+      upsertType,
+      type: parsed.type,
+    });
+    return;
+  }
+
   // Customer message → forward to manager, remember which forwarded message maps to this chat
   const forwardIds = [];
   try {
     const label = TYPE_LABEL[parsed.type];
     const header = [
-      isGroup ? '📩 הודעה חדשה בקבוצה (וואטסאפ עסקי)' : '📩 הודעה חדשה בוואטסאפ העסקי',
+      '📩 הודעה חדשה בוואטסאפ העסקי',
       `👤 ${senderName || 'ללא שם'}${senderPhone ? ` · +${senderPhone}` : ''}`,
       label,
       parsed.text,
@@ -764,8 +844,8 @@ async function handleMessage(sock, msg, upsertType) {
       .eq('id', rowId);
   }
 
-  // Personal coupon only when this customer asked. Groups and the manager never reach here.
-  if (!isGroup && parsed.text?.trim()) {
+  // Personal coupon only when this customer asked. Groups never reach here.
+  if (parsed.text?.trim()) {
     const ts = Number(String(msg.messageTimestamp)) * 1000;
     try {
       const coupon = await handlePersonalCouponMessage({
@@ -807,7 +887,10 @@ async function start() {
   });
 
   liveSock = sock;
-  sock.ev.on('creds.update', saveCreds);
+  sock.ev.on('creds.update', (creds) => {
+    if (sessionWritesPaused) return;
+    return saveCreds(creds);
+  });
 
   sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (qr) {
@@ -844,6 +927,9 @@ async function start() {
       status = 'disconnected';
       const code = lastDisconnect?.error?.output?.statusCode;
       console.warn('WhatsApp connection closed, code:', code);
+      // Session reset closes the socket on purpose. Do not treat that as logout
+      // and do not reconnect until the process exits or the reset finishes.
+      if (sessionResetInProgress) return;
       if (code === DisconnectReason.loggedOut) {
         clearPairingState();
         await rm(AUTH_DIR, { recursive: true, force: true }); // force a fresh QR / pairing
@@ -894,6 +980,33 @@ async function start() {
   });
 }
 
+/** Stop Baileys from rewriting session files while AUTH_DIR is being reset. */
+async function closeSocketForSessionReset() {
+  sessionResetInProgress = true;
+  sessionWritesPaused = true;
+  const sockets = [...new Set([activeSock, liveSock].filter(Boolean))];
+  activeSock = null;
+  liveSock = null;
+  status = 'disconnected';
+  for (const sock of sockets) {
+    try {
+      sock.ev?.removeAllListeners?.('creds.update');
+    } catch {
+      // socket may already be closed
+    }
+    try {
+      sock.end?.(undefined);
+    } catch {
+      // ignore
+    }
+    try {
+      sock.ws?.close?.();
+    } catch {
+      // ignore
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // HTTP: health check + QR page (protected by ADMIN_KEY)
 // ---------------------------------------------------------------------------
@@ -940,6 +1053,37 @@ http
         onFailed: (detail) => {
           console.error('admin notify failed', detail);
           noteEvent('admin_notify_failed', { message: String(detail).slice(0, 160) });
+        },
+      });
+      return;
+    }
+
+    // Poisoned Signal sessions survive restarts. Same bearer as POST /admin/notify.
+    if (url.pathname === '/admin/reset-sessions') {
+      await handleResetSessionsHttp(req, res, {
+        token: adminNotifyToken(),
+        authDir: AUTH_DIR,
+        closeSocket: closeSocketForSessionReset,
+        scheduleRestart: () => {
+          setTimeout(() => process.exit(0), SESSION_RESET_FLUSH_MS);
+        },
+        onReset: (body) => {
+          noteEvent('session_reset', {
+            deletedCount: body.deletedCount,
+            restarting: body.restarting,
+          });
+          console.log('session reset', body.deletedCount, 'files', body.restarting ? 'restarting' : 'kept running');
+          if (!body.restarting) {
+            sessionWritesPaused = false;
+            sessionResetInProgress = false;
+            start().catch((e) => console.error('restart after session reset failed', e));
+          }
+        },
+        onFailed: (detail) => {
+          console.error('session reset failed', detail);
+          noteEvent('session_reset_failed', { message: String(detail).slice(0, 160) });
+          sessionWritesPaused = false;
+          sessionResetInProgress = false;
         },
       });
       return;

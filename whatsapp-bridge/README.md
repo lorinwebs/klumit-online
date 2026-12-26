@@ -1,6 +1,6 @@
 # Klumit WhatsApp bridge
 
-Long-running Baileys process that links the store's WhatsApp and forwards customer chats to the manager. The Next.js site on Vercel calls `POST /notify`. External automations (Grok) call `POST /admin/notify`.
+Long-running Baileys process that links the store's WhatsApp and forwards 1:1 customer chats to the manager. WhatsApp group messages, broadcasts, and newsletters are never forwarded to Mor. The Next.js site on Vercel calls `POST /notify`. External automations (Grok) call `POST /admin/notify`.
 
 Deployed on **Railway** (`https://<bridge-domain>.up.railway.app`). The site uses `WHATSAPP_BRIDGE_URL` and `WHATSAPP_BRIDGE_KEY` (this service's `ADMIN_KEY`). Start with `npm start` (`node index.mjs`, Node 20+). `PORT` defaults to `3000`.
 
@@ -12,8 +12,8 @@ Set these on the Railway service. Do not commit values.
 | --- | --- | --- |
 | `SUPABASE_URL` | yes | Message log |
 | `SUPABASE_SERVICE_ROLE_KEY` | yes | Message log |
-| `ADMIN_KEY` | yes | Bearer for `POST /notify`; `key` query for `/qr`, `/pair`, `/recent`. Also the bearer for `POST /admin/notify` when `ADMIN_API_TOKEN` is unset |
-| `ADMIN_API_TOKEN` | no | Dedicated bearer for `POST /admin/notify`. When set, that route no longer accepts `ADMIN_KEY` |
+| `ADMIN_KEY` | yes | Bearer for `POST /notify`; `key` query for `/qr`, `/pair`, `/recent`. Also the bearer for `POST /admin/notify` and `POST /admin/reset-sessions` when `ADMIN_API_TOKEN` is unset |
+| `ADMIN_API_TOKEN` | no | Dedicated bearer for `POST /admin/notify` and `POST /admin/reset-sessions`. When set, those routes no longer accept `ADMIN_KEY` |
 | `FORWARD_TO` | no | Manager phone (digits, country code). Omitted `to` on `/admin/notify` sends here, via the learned JID / LID fallback |
 | `STAFF_WEBHOOK_PHONES` | no | Comma-separated staff phones (digits, country code), for example `972505368461`. These senders can trigger the Klumit bot. They are not the manager: their JIDs stay in `auth/staff-jids.json`, never in `auth/manager-jids.json`. `FORWARD_TO` is ignored if it appears in this list |
 | `PAIRING_PHONE` | no | Business number used for the 8-digit pairing code |
@@ -31,7 +31,7 @@ Set these on the Railway service. Do not commit values.
 | `KLUMIT_BOT_WEBHOOK_URL` | with its secret | `POST` target for Mor's other messages (approvals and instructions) and for staff inventory updates |
 | `KLUMIT_BOT_WEBHOOK_SECRET` | with its URL | Bearer token for that `POST`. If either variable is missing, the Klumit bot is not called |
 
-The process exits on startup if `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `ADMIN_KEY` is missing. A Baileys decrypt or retry failure (`SessionError`, `MessageCounterError`, or an internal `bad-request` 400 from `sendRetryRequest` / `sendPeerDataOperationMessage`, including undecryptable `fromMe` and `@lid` messages) is logged and does not exit, so the bridge keeps forwarding and can reconnect. Any other unhandled error still exits. `POST /admin/notify` itself returns **503** if the bearer it would check is empty, and **401** if the header does not match. Comparison is constant-time.
+The process exits on startup if `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `ADMIN_KEY` is missing. A Baileys decrypt or retry failure (`SessionError`, `MessageCounterError`, or an internal `bad-request` 400 from `sendRetryRequest` / `sendPeerDataOperationMessage`, including undecryptable `fromMe` and `@lid` messages) is logged and does not exit, so the bridge keeps forwarding and can reconnect. Any other unhandled error still exits. `POST /admin/notify` and `POST /admin/reset-sessions` return **503** if the bearer they would check is empty, and **401** if the header does not match. Comparison is constant-time.
 
 ## `POST /admin/notify`
 
@@ -64,6 +64,43 @@ curl -sS -X POST "$WHATSAPP_BRIDGE_URL/admin/notify" \
   -H "Content-Type: application/json" \
   -d "{\"message\":\"הסטורי פורסם\",\"to\":\"$FORWARD_TO\"}"
 ```
+
+## `POST /admin/reset-sessions`
+
+Clears poisoned Baileys Signal sessions on the persistent `AUTH_DIR` volume (`session-*.json`). Use this when `MessageCounterError: Key used already or never filled` survives a plain restart. Same `Authorization: Bearer` as `POST /admin/notify`.
+
+Optional JSON body (defaults shown):
+
+```json
+{ "includeSenderKeys": false, "restart": true }
+```
+
+The handler copies `AUTH_DIR` to a sibling backup (`${AUTH_DIR}-backup-<timestamp>`), closes the active socket so it cannot rewrite stale sessions, then deletes only `session-*.json`. `sender-key-*.json` is deleted only when `includeSenderKeys` is true. `creds.json`, `pre-key-*.json`, `app-state-sync-*.json`, `manager-jids.json`, and `staff-jids.json` are never deleted, so the linked phone does not need a new QR scan.
+
+Success → **200**:
+
+```json
+{
+  "ok": true,
+  "backupDir": "/data-backup-1735142400000",
+  "deletedCount": 2,
+  "deletedFiles": ["session-190065372352624.0.json", "session-972505368461.0.json"],
+  "restarting": true
+}
+```
+
+When `restart` is not `false`, the process exits after a short flush so Railway starts a clean container with `creds.json` intact.
+
+```bash
+curl -sS -X POST "$WHATSAPP_BRIDGE_URL/admin/reset-sessions" \
+  -H "Authorization: Bearer ${ADMIN_API_TOKEN:-$ADMIN_KEY}" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+## Customer DMs forwarded to Mor
+
+A 1:1 customer message to the business WhatsApp is saved, then forwarded to Mor (`FORWARD_TO`) with the sender name, phone, and text or media. Group chats (`@g.us`, including messages whose `participant` is a `@lid` or `@s.whatsapp.net`), `status@broadcast`, other `@broadcast` lists, and `@newsletter` chats are saved when they have content, but they are never forwarded to Mor. `notify`, `append`, and `messages.update` all use the same rule. Staff and Mor 1:1 webhooks are unchanged.
 
 ## Mor's messages (`@FashionAI` and the Klumit bot)
 
@@ -101,6 +138,7 @@ Staff stay separate from Mor (`FORWARD_TO`):
 - `תגיב` customer replies and `פאשן` / `fashion` / `dmi` FashionAI routing run only for Mor. The same text from staff is posted to the Klumit bot as a normal staff message.
 - WhatsApp `@lid` senders are matched after the staff phone is resolved (`onWhatsApp`, LID mapping) or seen. Later `@lid`-only messages from that staff member still match.
 - Disappearing-message chats wrap content in `ephemeralMessage` (and Baileys also uses view-once, edited, and document-with-caption envelopes). The bridge unwraps those before parsing text, captions, or media, for staff and for Mor.
+- Decrypt retries and reconnects can redeliver a staff message as `messages.upsert` `append` minutes or hours later. Staff appends still post to the Klumit bot for up to 24 hours. Customer and Mor appends keep the 3-minute live window. A successful staff post writes `forwarded_at`, so a reconnect or restart does not post the same message twice. An undecryptable ciphertext stub is ignored and does not mark the message id as processed; a later readable copy with that id still posts.
 - Group chats and `from_me` echoes are ignored.
 
 The Klumit bot `POST` uses the same bearer secret as Mor. Payload:
