@@ -24,6 +24,13 @@ describe('catalog sale info during the New Year sale', () => {
     assert.equal(sale.price, 140);
   });
 
+  it('exports the approved sale window and stops at midnight on 1 January', () => {
+    const beforeEnd = getSaleInfo(product('Mario Valentino', '590'), Date.parse('2026-12-31T23:59:59+02:00'));
+    assert.equal(beforeEnd?.price, 413);
+    assert.equal(beforeEnd?.endsAt, '2026-12-31T23:59:59+02:00');
+    assert.equal(getSaleInfo(product('Mario Valentino', '590'), Date.parse('2027-01-01T00:00:00+02:00')), null);
+  });
+
   it('gives other brands the same 30%', () => {
     const sale = getSaleInfo(product('Renato Angi', '200'), DURING_NEW_YEAR);
     assert.ok(sale);

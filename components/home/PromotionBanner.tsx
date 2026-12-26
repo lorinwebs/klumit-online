@@ -7,19 +7,19 @@ import { activeAnnouncedPromotion, type LanguageCode, type SitePromotion } from 
 function siteWideCopy(promo: SitePromotion) {
   return {
     he: {
-      line: promo.id === 'new-year-2027' ? 'על כל האתר עד 31.12.26' : 'על כל האתר, בלי קופון',
+      line: promo.id === 'new-year-2027' ? `על כל האתר עד ${promo.lastDay}` : 'על כל האתר, בלי קופון',
       cta: 'לכל המוצרים',
-      fine: `עד ${promo.lastDay} בחצות · ההנחה יורדת אוטומטית בסל ובקופה · ללא כפל מבצעים וקופונים`,
+      fine: `עד ${promo.lastDay} בשעה 23:59 (שעון ישראל) · ההנחה יורדת אוטומטית בסל ובקופה · ללא כפל מבצעים וקופונים`,
     },
     en: {
       line: promo.id === 'new-year-2027' ? promo.announcement.en : 'Everything on the site, no code needed',
       cta: 'Shop everything',
-      fine: `Until midnight, ${promo.lastDay} · taken off automatically in the cart · cannot be combined with coupons`,
+      fine: `Through ${promo.lastDay} at 23:59 (Israel time) · taken off automatically in the cart · cannot be combined with coupons`,
     },
     ru: {
       line: promo.id === 'new-year-2027' ? promo.announcement.ru : 'На всё на сайте, без промокода',
       cta: 'Все товары',
-      fine: `До полуночи ${promo.lastDay} · скидка применяется в корзине автоматически · не суммируется с промокодами`,
+      fine: `До ${promo.lastDay}, 23:59 (время Израиля) · скидка применяется в корзине автоматически · не суммируется с промокодами`,
     },
   } as const;
 }

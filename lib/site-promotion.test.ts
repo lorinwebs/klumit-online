@@ -18,8 +18,8 @@ const DURING_VALENTINO = Date.parse('2026-12-14T12:00:00+02:00');
 const VALENTINO_END = Date.parse('2026-12-19T23:59:59+02:00');
 const NEW_YEAR_START = Date.parse('2026-12-20T00:00:00+02:00');
 const DURING_NEW_YEAR = Date.parse('2026-12-20T12:00:00+02:00');
-const NEW_YEAR_END = Date.parse('2027-01-01T23:59:59+02:00');
-const AFTER_NEW_YEAR = Date.parse('2027-01-02T00:00:00+02:00');
+const NEW_YEAR_END = Date.parse('2026-12-31T23:59:59+02:00');
+const AFTER_NEW_YEAR = Date.parse('2027-01-01T00:00:00+02:00');
 
 describe('Hanukkah 2026', () => {
   it('was 20% off every vendor, and it is over', () => {
@@ -80,7 +80,8 @@ describe('New Year 2027 site-wide sale', () => {
     assert.ok(promo);
     assert.equal(promo.percent, 30);
     assert.equal(promo.startsAt, '2026-12-20T00:00:00+02:00');
-    assert.equal(promo.endsAt, '2027-01-01T23:59:59+02:00');
+    assert.equal(promo.endsAt, '2026-12-31T23:59:59+02:00');
+    assert.equal(promo.lastDay, '31.12');
     assert.equal(promo.href, '/products?tab=all');
     assert.equal(promo.combinesWithCoupons, false);
     assert.equal(promo.vendors, undefined);
@@ -114,12 +115,15 @@ describe('New Year 2027 site-wide sale', () => {
     assert.ok(other.totalPercent <= MAX_DISCOUNT_PERCENT);
   });
 
-  it('is active through 1 Jan 2027 23:59:59 Israel time and not after', () => {
+  it('is active through 31 Dec 2026 23:59:59 Israel time and not after', () => {
     assert.equal(promotionForVendor('Renato Angi', NEW_YEAR_START)?.percent, 30);
     assert.equal(promotionForVendor('Mario Valentino', NEW_YEAR_END)?.percent, 30);
     assert.equal(promotionForVendor('Renato Angi', AFTER_NEW_YEAR), null);
     assert.equal(promotionForVendor('Mario Valentino', AFTER_NEW_YEAR), null);
     assert.equal(isSiteWidePromotionActive(AFTER_NEW_YEAR), false);
+    assert.equal(activeAnnouncedPromotion(AFTER_NEW_YEAR), null);
+    assert.equal(priceCartLines([{ unitPrice: 200, quantity: 1 }], 0, NEW_YEAR_END)[0].payableUnit, 140);
+    assert.equal(priceCartLines([{ unitPrice: 200, quantity: 1 }], 0, AFTER_NEW_YEAR)[0].payableUnit, 200);
     assert.equal(discountedPrice(200, 30), 140);
   });
 
