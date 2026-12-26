@@ -90,8 +90,8 @@ export const SITE_PROMOTIONS: readonly SitePromotion[] = [
     id: 'new-year-2027',
     percent: 30,
     startsAt: '2026-12-20T00:00:00+02:00',
-    endsAt: '2027-01-01T23:59:59+02:00',
-    lastDay: '01.01',
+    endsAt: '2026-12-31T23:59:59+02:00',
+    lastDay: '31.12',
     href: '/products?tab=all',
     combinesWithCoupons: false,
     announcement: {
