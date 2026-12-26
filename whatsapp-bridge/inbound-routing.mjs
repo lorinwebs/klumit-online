@@ -25,6 +25,58 @@ export const STAFF_APPEND_CATCHUP_MS = 24 * 60 * 60_000;
 /** Baileys `WAMessageStubType.CIPHERTEXT`. */
 export const CIPHERTEXT_STUB_TYPE = 2;
 
+function jidServer(jid) {
+  const value = String(jid || '');
+  const at = value.lastIndexOf('@');
+  return at >= 0 ? value.slice(at + 1).toLowerCase() : '';
+}
+
+/** WhatsApp group JIDs, including a device suffix such as `:4@g.us`. */
+export function isGroupJid(jid) {
+  if (!jid) return false;
+  const bare = String(jid).replace(/:\d+(?=@)/, '');
+  return jidServer(bare) === 'g.us' || bare.endsWith('@g.us');
+}
+
+/** Status, broadcast lists, and newsletters are never customer DMs. */
+export function isBroadcastOrNewsletterJid(jid) {
+  if (!jid) return false;
+  const bare = String(jid).replace(/:\d+(?=@)/, '');
+  const server = jidServer(bare);
+  return bare === 'status@broadcast' || server === 'broadcast' || server === 'newsletter';
+}
+
+/**
+ * True for group traffic even when the sender is addressed by LID or phone.
+ * Baileys group keys keep `remoteJid` as `@g.us` and put the sender in
+ * `participant` / `participantLid` / `participantPn`.
+ */
+export function isGroupInbound(key = {}) {
+  const jids = [key.remoteJid, key.remoteJidAlt, key.chatJid, key.senderJid];
+  if (jids.some((jid) => isGroupJid(jid))) return true;
+  return Boolean(key.participant || key.participantAlt || key.participantLid || key.participantPn);
+}
+
+export function isNonDirectChat(key = {}) {
+  if (isGroupInbound(key)) return true;
+  return [key.remoteJid, key.remoteJidAlt, key.chatJid].some((jid) => isBroadcastOrNewsletterJid(jid));
+}
+
+/**
+ * 1:1 customer DMs may be forwarded to Mor. Groups, broadcasts, staff, Mor,
+ * and from_me echoes never are.
+ */
+export function shouldForwardCustomerToManager({
+  key = {},
+  fromMe = false,
+  isStaff = false,
+  isManager = false,
+} = {}) {
+  if (fromMe || isStaff || isManager) return false;
+  if (isNonDirectChat(key)) return false;
+  return Boolean(key.remoteJid || key.chatJid);
+}
+
 export function messageTimestampMs(messageTimestamp) {
   const ts = Number(String(messageTimestamp ?? '')) * 1000;
   return Number.isFinite(ts) && ts > 0 ? ts : null;

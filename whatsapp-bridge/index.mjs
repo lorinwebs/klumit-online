@@ -28,8 +28,11 @@ import { createSupabaseCouponStore } from './coupon-store.mjs';
 import { MOR_FORWARD_PHONE, MOR_MANAGER_LID, isMorInbound } from './fashion-command.mjs';
 import {
   inboundForwardDecision,
+  isBroadcastOrNewsletterJid,
+  isGroupInbound,
   isUndecryptableStub,
   messageAgeMs,
+  shouldForwardCustomerToManager,
   staffWebhookShouldPost,
 } from './inbound-routing.mjs';
 import { dispatchMorWhatsAppWebhook } from './mor-webhook.mjs';
@@ -490,7 +493,7 @@ async function deliverNotification(sock, message, to) {
 async function handleMessage(sock, msg, upsertType) {
   const key = msg.key;
   if (!key?.id || !key.remoteJid) return;
-  if (key.remoteJid === 'status@broadcast' || key.remoteJid.endsWith('@newsletter')) return;
+  if (isBroadcastOrNewsletterJid(key.remoteJid) || isBroadcastOrNewsletterJid(key.remoteJidAlt)) return;
 
   const parsed = parse(msg.message);
   if (!parsed) {
@@ -515,7 +518,7 @@ async function handleMessage(sock, msg, upsertType) {
   const quotedId = quotedStanzaId(msg.message);
 
   const chatJid = key.remoteJid;
-  const isGroup = chatJid.endsWith('@g.us');
+  const isGroup = isGroupInbound({ ...key, chatJid });
   const fromMe = !!key.fromMe;
   const jidCandidates = fromMe
     ? [sock.user?.id]
@@ -772,12 +775,31 @@ async function handleMessage(sock, msg, upsertType) {
     return;
   }
 
+  // Group / broadcast / newsletter chats are never forwarded to Mor.
+  // 1:1 customer DMs still are, including media and captions.
+  if (
+    isGroup ||
+    !shouldForwardCustomerToManager({
+      key: { ...key, chatJid },
+      fromMe,
+      isStaff: Boolean(staffPhone),
+      isManager,
+    })
+  ) {
+    noteEvent('skip_group_forward', {
+      chat: String(chatJid).slice(0, 32),
+      upsertType,
+      type: parsed.type,
+    });
+    return;
+  }
+
   // Customer message → forward to manager, remember which forwarded message maps to this chat
   const forwardIds = [];
   try {
     const label = TYPE_LABEL[parsed.type];
     const header = [
-      isGroup ? '📩 הודעה חדשה בקבוצה (וואטסאפ עסקי)' : '📩 הודעה חדשה בוואטסאפ העסקי',
+      '📩 הודעה חדשה בוואטסאפ העסקי',
       `👤 ${senderName || 'ללא שם'}${senderPhone ? ` · +${senderPhone}` : ''}`,
       label,
       parsed.text,
@@ -822,8 +844,8 @@ async function handleMessage(sock, msg, upsertType) {
       .eq('id', rowId);
   }
 
-  // Personal coupon only when this customer asked. Groups and the manager never reach here.
-  if (!isGroup && parsed.text?.trim()) {
+  // Personal coupon only when this customer asked. Groups never reach here.
+  if (parsed.text?.trim()) {
     const ts = Number(String(msg.messageTimestamp)) * 1000;
     try {
       const coupon = await handlePersonalCouponMessage({

@@ -6,8 +6,12 @@ import {
   LIVE_APPEND_MAX_AGE_MS,
   STAFF_APPEND_CATCHUP_MS,
   inboundForwardDecision,
+  isBroadcastOrNewsletterJid,
+  isGroupInbound,
+  isGroupJid,
   isUndecryptableStub,
   routeStaffInboundWebhook,
+  shouldForwardCustomerToManager,
   staffWebhookAlreadyHandled,
   staffWebhookShouldPost,
 } from './inbound-routing.mjs';
@@ -325,6 +329,82 @@ describe('undecryptable stub then readable copy', () => {
   });
 });
 
+describe('group messages are never forwarded to Mor', () => {
+  const groupJid = '120363012345678901@g.us';
+  const customerKey = {
+    id: 'wamid.customer.dm',
+    remoteJid: `${CUSTOMER_PHONE}@s.whatsapp.net`,
+    fromMe: false,
+  };
+
+  function groupKey(extra = {}) {
+    return {
+      id: 'wamid.group.1',
+      remoteJid: groupJid,
+      fromMe: false,
+      ...extra,
+    };
+  }
+
+  it('detects @g.us chats, including LID and phone participants', () => {
+    assert.equal(isGroupJid(groupJid), true);
+    assert.equal(isGroupJid('120363012345678901:4@g.us'), true);
+    assert.equal(isGroupInbound(groupKey()), true);
+    assert.equal(isGroupInbound(groupKey({ participant: '155509998887776@lid', participantLid: '155509998887776@lid' })), true);
+    assert.equal(
+      isGroupInbound(groupKey({ participant: `${CUSTOMER_PHONE}@s.whatsapp.net`, participantPn: `${CUSTOMER_PHONE}@s.whatsapp.net` })),
+      true
+    );
+    assert.equal(isGroupInbound({ remoteJid: '155509998887776@lid', remoteJidAlt: groupJid }), true);
+    assert.equal(isBroadcastOrNewsletterJid('status@broadcast'), true);
+    assert.equal(isBroadcastOrNewsletterJid('1234567890@broadcast'), true);
+    assert.equal(isBroadcastOrNewsletterJid('1203630@newsletter'), true);
+  });
+
+  it('never forwards group text or media to Mor, including notify, append, and update keys', () => {
+    const cases = [
+      groupKey(),
+      groupKey({ participant: '155509998887776@lid', participantLid: '155509998887776@lid' }),
+      groupKey({ participant: `${CUSTOMER_PHONE}@s.whatsapp.net`, participantPn: `${CUSTOMER_PHONE}@s.whatsapp.net` }),
+      { id: 'wamid.group.media', remoteJid: groupJid, participant: `${CUSTOMER_PHONE}@s.whatsapp.net`, fromMe: false },
+      { id: 'wamid.group.update', remoteJid: groupJid, participantLid: '155509998887776@lid', fromMe: false },
+    ];
+    for (const key of cases) {
+      assert.equal(shouldForwardCustomerToManager({ key, fromMe: false }), false);
+    }
+    assert.equal(shouldForwardCustomerToManager({ key: { remoteJid: 'status@broadcast' } }), false);
+    assert.equal(shouldForwardCustomerToManager({ key: { remoteJid: '999@newsletter' } }), false);
+  });
+
+  it('still forwards a 1:1 customer DM to Mor', () => {
+    assert.equal(isGroupInbound(customerKey), false);
+    assert.equal(shouldForwardCustomerToManager({ key: customerKey, fromMe: false }), true);
+    assert.equal(
+      shouldForwardCustomerToManager({
+        key: { id: 'wamid.customer.lid', remoteJid: '155500011122233@lid', remoteJidAlt: `${CUSTOMER_PHONE}@s.whatsapp.net` },
+      }),
+      true
+    );
+  });
+
+  it('does not treat 1:1 staff or Mor DMs as customer forwards', () => {
+    assert.equal(
+      shouldForwardCustomerToManager({
+        key: { remoteJid: `${STAFF_PHONE}@s.whatsapp.net` },
+        isStaff: true,
+      }),
+      false
+    );
+    assert.equal(
+      shouldForwardCustomerToManager({
+        key: { remoteJid: '972542600177@s.whatsapp.net' },
+        isManager: true,
+      }),
+      false
+    );
+  });
+});
+
 describe('bridge inbound wiring', () => {
   it('lets staff catch-up run before the old-append skip and never claims stub ids', () => {
     const source = readFileSync(new URL('./index.mjs', import.meta.url), 'utf8');
@@ -355,5 +435,15 @@ describe('bridge inbound wiring', () => {
     assert.equal(unparsedBlock.includes('staffWebhookIds'), false);
     assert.equal(unparsedBlock.includes('morWebhookIds'), false);
     assert.match(unparsedBlock, /return;/);
+
+    const skipGroupAt = handleSrc.indexOf('skip_group_forward');
+    const customerForwardAt = handleSrc.indexOf('Customer message → forward to manager');
+    const sendToManagerAt = handleSrc.indexOf('sendToManager(sock');
+    assert.ok(skipGroupAt > 0 && customerForwardAt > skipGroupAt);
+    assert.ok(sendToManagerAt > customerForwardAt);
+    assert.equal(handleSrc.includes('shouldForwardCustomerToManager('), true);
+    assert.equal(handleSrc.includes('isGroupInbound('), true);
+    assert.equal(source.includes("sock.ev.on('messages.update'"), true);
+    assert.equal(handleSrc.includes('הודעה חדשה בקבוצה'), false);
   });
 });

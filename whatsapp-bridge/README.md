@@ -1,6 +1,6 @@
 # Klumit WhatsApp bridge
 
-Long-running Baileys process that links the store's WhatsApp and forwards customer chats to the manager. The Next.js site on Vercel calls `POST /notify`. External automations (Grok) call `POST /admin/notify`.
+Long-running Baileys process that links the store's WhatsApp and forwards 1:1 customer chats to the manager. WhatsApp group messages, broadcasts, and newsletters are never forwarded to Mor. The Next.js site on Vercel calls `POST /notify`. External automations (Grok) call `POST /admin/notify`.
 
 Deployed on **Railway** (`https://<bridge-domain>.up.railway.app`). The site uses `WHATSAPP_BRIDGE_URL` and `WHATSAPP_BRIDGE_KEY` (this service's `ADMIN_KEY`). Start with `npm start` (`node index.mjs`, Node 20+). `PORT` defaults to `3000`.
 
@@ -97,6 +97,10 @@ curl -sS -X POST "$WHATSAPP_BRIDGE_URL/admin/reset-sessions" \
   -H "Content-Type: application/json" \
   -d '{}'
 ```
+
+## Customer DMs forwarded to Mor
+
+A 1:1 customer message to the business WhatsApp is saved, then forwarded to Mor (`FORWARD_TO`) with the sender name, phone, and text or media. Group chats (`@g.us`, including messages whose `participant` is a `@lid` or `@s.whatsapp.net`), `status@broadcast`, other `@broadcast` lists, and `@newsletter` chats are saved when they have content, but they are never forwarded to Mor. `notify`, `append`, and `messages.update` all use the same rule. Staff and Mor 1:1 webhooks are unchanged.
 
 ## Mor's messages (`@FashionAI` and the Klumit bot)
 
