@@ -92,19 +92,9 @@ export default function ReturnsPage() {
                 {t('returns.processWhatsApp')}
               </p>
             </div>
-            <p className="font-light leading-relaxed text-gray-700 mb-4">
-              {t('returns.processOptions')}
+            <p className="font-light leading-relaxed text-gray-700">
+              {t('returns.processPhysical')}
             </p>
-            <ul className="list-none space-y-4 font-light leading-relaxed text-gray-700">
-              <li className="flex items-start gap-4">
-                <span className="text-[#1a1a1a] mt-1 font-medium">•</span>
-                <span>{t('returns.processPhysical')}</span>
-              </li>
-              <li className="flex items-start gap-4">
-                <span className="text-[#1a1a1a] mt-1 font-medium">•</span>
-                <span>{t('returns.processCourier')}</span>
-              </li>
-            </ul>
           </section>
 
           <section>

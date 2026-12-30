@@ -233,9 +233,7 @@ export interface Translations {
   'returns.process': string;
   'returns.processNote': string;
   'returns.processWhatsApp': string;
-  'returns.processOptions': string;
   'returns.processPhysical': string;
-  'returns.processCourier': string;
   'returns.notes': string;
   'returns.noteMinPrice': string;
   'returns.noteAccessories': string;
@@ -664,7 +662,7 @@ export const translations: Record<Language, Translations> = {
     'returns.cancellationText': 'ניתן לבטל עסקה לקבלת החזר כספי תוך 14 ימים מקבלת המוצר. שימי לב לניכויים הקבועים בחוק:',
     'returns.cancellationFee': 'דמי ביטול: 5% ממחיר המוצר או ₪100 — הנמוך מביניהם (לפי חוק).',
     'returns.cancellationProcessing': 'עמלת סליקה: אם שילמת בכרטיס אשראי, עשויה להיות מנוכה גם עמלת הסליקה שנגבתה בפועל (עד 2.5%).',
-    'returns.cancellationShipping': 'משלוחים: דמי המשלוח המקוריים (אם שולמו) אינם מוחזרים. עלות השילוח חזרה אלינו חלה עלייך.',
+    'returns.cancellationShipping': 'משלוחים: דמי המשלוח המקוריים (אם שולמו) אינם מוחזרים.',
     'returns.exchange': 'החלפה או שובר זיכוי (המסלול המומלץ)',
     'returns.exchangeText': 'כדי להימנע מדמי ביטול ועמלות סליקה, אפשר להחליף את הפריט או לקבל שובר זיכוי בשווי מלא של המוצר.',
     'returns.exchangeTime': 'החלפה או זיכוי: תוך 14 יום מקבלת הפריט (מוצרים במחיר מלא).',
@@ -672,9 +670,7 @@ export const translations: Record<Language, Translations> = {
     'returns.process': 'איך מבצעים החזרה או החלפה',
     'returns.processNote': 'חשוב: כל החזרה או החלפה דורשת תיאום מראש עם שירות הלקוחות.',
     'returns.processWhatsApp': 'פתיחת בקשה בוואטסאפ: 054-990-3139 — נאשר ונלווה אותך בתהליך.',
-    'returns.processOptions': 'אחרי האישור אפשר:',
-    'returns.processPhysical': 'להגיע לשואו־רום בגאולה 45, תל אביב — בתיאום מראש.',
-    'returns.processCourier': 'לתאם שליח שיאסוף את הפריט בעלות ₪29.90 (מקוזזת מהזיכוי/ההחזר).',
+    'returns.processPhysical': 'אחרי האישור, ההחזרה או ההחלפה מתבצעת בהגעה לשואו־רום בגאולה 45, תל אביב — בתיאום מראש בלבד.',
     'returns.notes': 'דגשים נוספים',
     'returns.noteMinPrice': 'אין החזר כספי על מוצר שערכו נמוך מ־₪50.',
     'returns.noteAccessories': 'אביזרים שהוצאו מאריזתם אינם ניתנים להחזרה.',
@@ -1102,7 +1098,7 @@ export const translations: Record<Language, Translations> = {
     'returns.cancellationText': 'You can cancel for a cash refund within 14 days of receiving the product. Please note the legally allowed deductions:',
     'returns.cancellationFee': 'Cancellation fee: 5% of the product price or ₪100 — whichever is lower (by law).',
     'returns.cancellationProcessing': 'Card processing fee: if you paid by credit card, the actual processing fee charged for the transaction may also be deducted (up to 2.5%).',
-    'returns.cancellationShipping': 'Shipping: original shipping fees (if paid) are not refunded. Return shipping to us is at your expense.',
+    'returns.cancellationShipping': 'Shipping: original shipping fees (if paid) are not refunded.',
     'returns.exchange': 'Exchange or store credit (recommended)',
     'returns.exchangeText': 'To avoid cancellation and processing fees, you can exchange the item or receive store credit for the full product value.',
     'returns.exchangeTime': 'Exchange or credit: within 14 days of receiving a full-price item.',
@@ -1110,9 +1106,7 @@ export const translations: Record<Language, Translations> = {
     'returns.process': 'How to return or exchange',
     'returns.processNote': 'Important: every return or exchange must be coordinated with customer service first.',
     'returns.processWhatsApp': 'Open a request on WhatsApp: 054-990-3139 — we will approve and guide you.',
-    'returns.processOptions': 'After approval you can:',
-    'returns.processPhysical': 'Visit the showroom at Geula 45, Tel Aviv — by appointment.',
-    'returns.processCourier': 'Arrange a courier pickup for ₪29.90 (deducted from the credit/refund).',
+    'returns.processPhysical': 'After approval, returns and exchanges are made in person at our showroom at Geula 45, Tel Aviv — by appointment only.',
     'returns.notes': 'Additional notes',
     'returns.noteMinPrice': 'No cash refund for products under ₪50.',
     'returns.noteAccessories': 'Accessories removed from packaging are not returnable.',
@@ -1540,7 +1534,7 @@ export const translations: Record<Language, Translations> = {
     'returns.cancellationText': 'Отмена сделки для возврата средств будет возможна в течение 14 дней с момента получения товара, при условии следующих вычетов:',
     'returns.cancellationFee': 'Комиссия за отмену: согласно закону, будет вычтена комиссия за отмену в размере 5% от цены товара или ₪100 - в зависимости от того, что меньше.',
     'returns.cancellationProcessing': 'Комиссия за обработку: если сделка была совершена кредитной картой, также будут вычтены комиссии за обработку кредитной карты, взимаемые с компании за сделку (до 2.5%).',
-    'returns.cancellationShipping': 'Расходы на доставку: оригинальные расходы на доставку (если были оплачены) не возвращаются. Стоимость доставки обратно на склад компании несет исключительно клиент.',
+    'returns.cancellationShipping': 'Расходы на доставку: оригинальные расходы на доставку (если были оплачены) не возвращаются.',
     'returns.exchange': 'Обмен товара или получение кредитного ваучера (выгодный путь)',
     'returns.exchangeText': 'Чтобы избежать комиссий за отмену и обработку, мы разрешаем обменять товар или получить кредитный ваучер (Credit) для будущих покупок на сайте на полную стоимость товара (без вычета комиссии за отмену).',
     'returns.exchangeTime': 'Обмен/кредит будет возможен в течение 14 дней с момента получения товара.',
@@ -1548,9 +1542,7 @@ export const translations: Record<Language, Translations> = {
     'returns.process': 'Как действовать',
     'returns.processNote': 'Обратите внимание: никакой возврат или обмен не будет принят без предварительной координации со службой поддержки клиентов.',
     'returns.processWhatsApp': 'Пожалуйста, свяжитесь со службой поддержки клиентов в WhatsApp по номеру: 054-990-3139 (WhatsApp) для открытия запроса и получения одобрения.',
-    'returns.processOptions': 'Варианты возврата/обмена после одобрения:',
-    'returns.processPhysical': 'Физический визит: посетите наш Showroom по адресу Геула 45, Тель-Авив, только по предварительной записи.',
-    'returns.processCourier': 'Служба курьера: вы можете договориться о курьере, который заберет товар у вас за стоимость ₪29.90 (эта стоимость не будет возвращена и будет вычтена из кредита/возврата).',
+    'returns.processPhysical': 'После одобрения возврат или обмен осуществляется лично в нашем Showroom по адресу Геула 45, Тель-Авив, только по предварительной записи.',
     'returns.notes': 'Дополнительные примечания',
     'returns.noteMinPrice': 'Нет возврата средств за товары стоимостью менее ₪50.',
     'returns.noteAccessories': 'Аксессуары, извлеченные из упаковки, не подлежат возврату.',
