@@ -12,7 +12,6 @@ export const STORE_POLICY = {
   deliveryBusinessDays: { min: 1, max: 1 },
   returnWindowDays: 14,
   saleExchangeWindowHours: 48,
-  returnCourierFee: 29.9,
 } as const;
 
 export type DeliveryMethod = 'shipping' | 'pickup';

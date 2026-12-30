@@ -209,13 +209,7 @@ export function generateProductJsonLd(product: ProductSchemaInput) {
         applicableCountry: 'IL',
         returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
         merchantReturnDays: STORE_POLICY.returnWindowDays,
-        returnMethod: ['https://schema.org/ReturnByMail', 'https://schema.org/ReturnInStore'],
-        returnFees: 'https://schema.org/ReturnShippingFees',
-        returnShippingFeesAmount: {
-          '@type': 'MonetaryAmount',
-          value: STORE_POLICY.returnCourierFee,
-          currency: 'ILS',
-        },
+        returnMethod: 'https://schema.org/ReturnInStore',
       },
     },
   };

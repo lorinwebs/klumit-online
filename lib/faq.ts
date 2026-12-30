@@ -7,7 +7,6 @@ const {
   standardShippingPrice,
   returnWindowDays,
   saleExchangeWindowHours,
-  returnCourierFee,
 } = STORE_POLICY;
 
 /** Answers repeated on the FAQ, category and brand pages — keep them identical everywhere. */
@@ -95,7 +94,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         question: 'איך מחזירים או מחליפים פריט?',
-        answer: `פותחים בקשה בוואטסאפ ${CONTACT.whatsappDisplay}. אחרי האישור אפשר להביא את הפריט לחנות ברחוב ${CONTACT.address} בתיאום מראש, או להזמין שליח שיאסוף אותו בעלות ₪${returnCourierFee.toFixed(2)}, שמקוזזת מהזיכוי או מההחזר.`,
+        answer: `פותחים בקשה בוואטסאפ ${CONTACT.whatsappDisplay}. אחרי האישור מביאים את הפריט לשואו־רום ברחוב ${CONTACT.address}, בתיאום מראש בלבד.`,
       },
     ],
   },
